@@ -1,4 +1,4 @@
-# Disdrometer
+# disdrometer
 
 A lightweight macOS menu-bar app that adds a customizable rain overlay to your desktop. Built to be non-intrusive for ambient background visuals while you work.
 

@@ -1,270 +1,264 @@
-// Disdrometer
 //
-// Created by Dylan Fraser on 6/17/26.
+//  RainView.swift
+//  Disdrometer
+//
+//  Layer-backed view that renders the rain: a dimming layer, a clipped
+//  container holding the rain and splash emitters, and a lightning flash
+//  layer on top. Settings arrive as a RainConfiguration and are applied to
+//  the live emitter cells so falling drops aren't reset.
+//
+//  Created by Dylan Fraser on 6/17/26.
 //
 
 import AppKit
 
-// DropStyle enum for different rain styles
-enum DropStyle: String, CaseIterable, Codable {
-  case fineMist = "Fine Mist"
-  case longStreaks = "Long Streaks"
-  case heavyDrops = "Heavy Drops"
-  case softBlur = "Soft Blur"
-  case crispDrops = "Crisp Drops"
-
-  var scale: CGFloat {
-    switch self {
-    case .fineMist: return 0.2
-    case .longStreaks: return 0.4
-    case .heavyDrops: return 0.6
-    case .softBlur: return 0.3
-    case .crispDrops: return 0.35
-    }
-  }
-
-  var lifetime: CGFloat {
-    switch self {
-    case .fineMist: return 5.0
-    case .longStreaks: return 8.0
-    case .heavyDrops: return 10.0
-    case .softBlur: return 6.0
-    case .crispDrops: return 7.5
-    }
-  }
-
-  var blurRadius: CGFloat {
-    switch self {
-    case .fineMist: return 2.0
-    case .longStreaks: return 0.0
-    case .heavyDrops: return 1.0
-    case .softBlur: return 4.0
-    case .crispDrops: return 0.0
-    }
-  }
-}
-
 final class RainView: NSView {
+  private static let splashCellName = "splash"
+
+  private static func rainCellName(_ index: Int) -> String { "rain\(index)" }
+
+  private let dimLayer = CAGradientLayer()
+  private let rainContainer = CALayer()
   private let rainEmitter = CAEmitterLayer()
-  private let dimLayer = CALayer()
+  private let splashEmitter = CAEmitterLayer()
+  private let flashLayer = CALayer()
 
-  var intensity: Float = 20 {
-    didSet { rainEmitter.birthRate = intensity }
-  }
-  var fallSpeed: CGFloat = 200 {
-    didSet { updateRainCell() }
-  }
-  var angleDegrees: CGFloat = -30 {
-    didSet {
-      updateRainCell()
-      updateEmitterSize()
-    }
-  }
-  var dropColor: NSColor = NSColor(calibratedRed: 0.7, green: 0.85, blue: 1.0, alpha: 0.4) {
-    didSet { updateRainCell() }
-  }
-  var opacity: CGFloat = 0.4 {
-    didSet { updateRainCell() }
-  }
-  var lifetime: CGFloat = 7.5 {
-    didSet { updateRainCell() }
-  }
+  /// Last rendered sprite inputs, so sprites are only rebuilt when needed.
+  private var renderedSprite: (spec: DropSprite.Spec, scale: CGFloat)?
 
-  var dimEnabled: Bool = false {
+  var configuration = RainConfiguration.default {
     didSet {
-      dimLayer.isHidden = !dimEnabled
+      if configuration != oldValue { refresh() }
     }
   }
 
-  var dimOpacity: CGFloat = 0.3 {
+  /// Extra wind from gusts, added to the configured angle.
+  var gustOffsetDegrees: CGFloat = 0 {
     didSet {
-      dimLayer.backgroundColor = NSColor.black.cgColor.copy(alpha: dimOpacity)
+      if gustOffsetDegrees != oldValue { refresh() }
     }
   }
 
-  var dropStyle: DropStyle = .crispDrops {
+  /// Height at the top kept free of rain, e.g. for the menu bar.
+  var topInset: CGFloat = 0 {
     didSet {
-      updateRainCell()
+      if topInset != oldValue { needsLayout = true }
     }
   }
 
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
-    wantsLayer = true
     setupLayers()
   }
 
   required init?(coder: NSCoder) {
     super.init(coder: coder)
-    wantsLayer = true
     setupLayers()
   }
 
   private func setupLayers() {
+    wantsLayer = true
     guard let rootLayer = layer else { return }
 
-    // Setup dim layer (behind rain)
-    dimLayer.backgroundColor = NSColor.black.cgColor.copy(alpha: dimOpacity)
-    dimLayer.isHidden = !dimEnabled
-    rootLayer.addSublayer(dimLayer)
+    rainContainer.masksToBounds = true
 
-    // Setup rain emitter
     rainEmitter.emitterShape = .line
-    updateEmitterSize()
-    rainEmitter.renderMode = .additive
-    rainEmitter.emitterCells = [makeRainCell()]
-    rootLayer.addSublayer(rainEmitter)
+    rainEmitter.emitterCells = DepthLayer.all.indices.map { index in
+      let cell = CAEmitterCell()
+      cell.name = Self.rainCellName(index)
+      cell.scale = DepthLayer.all[index].scale
+      cell.scaleRange = DepthLayer.all[index].scale * 0.1
+      return cell
+    }
+
+    let splash = CAEmitterCell()
+    splash.name = Self.splashCellName
+    splash.lifetime = 0.45
+    splash.lifetimeRange = 0.15
+    splash.emissionLongitude = .pi // straight up; rain falls at longitude 0
+    splash.emissionRange = .pi / 2.5
+    splash.yAcceleration = -500
+    splash.scaleRange = 0.3
+    splashEmitter.emitterShape = .line
+    splashEmitter.emitterCells = [splash]
+
+    flashLayer.backgroundColor = NSColor.white.cgColor
+    flashLayer.opacity = 0
+
+    rootLayer.addSublayer(dimLayer)
+    rootLayer.addSublayer(rainContainer)
+    rainContainer.addSublayer(rainEmitter)
+    rainContainer.addSublayer(splashEmitter)
+    rootLayer.addSublayer(flashLayer)
+
+    refresh()
   }
 
   override func layout() {
     super.layout()
-    updateEmitterSize()
-    dimLayer.frame = bounds
+    withoutAnimation {
+      dimLayer.frame = bounds
+      flashLayer.frame = bounds
+      rainContainer.frame = CGRect(
+        x: 0, y: 0, width: bounds.width, height: max(bounds.height - topInset, 0))
+    }
+    refresh()
   }
 
-  private func updateEmitterSize() {
-    let angleRadians = angleDegrees * .pi / 180
-    let horizontalDrift = sin(angleRadians) * bounds.height
-    let totalWidth = bounds.width + abs(horizontalDrift) * 1.2
-    let offsetX = horizontalDrift * -0.5
-    rainEmitter.emitterPosition = CGPoint(x: bounds.midX + offsetX, y: bounds.maxY + 20)
-    rainEmitter.emitterSize = CGSize(width: totalWidth, height: 1)
+  override func viewDidChangeBackingProperties() {
+    super.viewDidChangeBackingProperties()
+    refresh()
   }
 
-  private func makeRainCell() -> CAEmitterCell {
-    let cell = CAEmitterCell()
-    let colorWithOpacity = dropColor.withAlphaComponent(opacity)
-    cell.contents = RainView.dropImage(
-        color: colorWithOpacity,
-        style: dropStyle,
-        angleDegrees: angleDegrees
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    refresh()
+  }
+
+  /// Plays a brief double flicker of lightning across the whole view. Peaks
+  /// are kept dim and two flashes stay well under the three-per-second
+  /// photosensitivity limit.
+  func flashLightning() {
+    let flicker = CAKeyframeAnimation(keyPath: "opacity")
+    flicker.values = [0, 0.18, 0.03, 0.12, 0]
+    flicker.keyTimes = [0, 0.08, 0.3, 0.4, 1]
+    flicker.duration = 0.8
+    flashLayer.add(flicker, forKey: "lightning")
+  }
+
+  // MARK: - Updates
+
+  private var angleDegrees: CGFloat {
+    CGFloat(configuration.angleDegrees) + gustOffsetDegrees
+  }
+
+  private var isOutlined: Bool {
+    switch configuration.blendMode {
+    case .glow: false
+    case .outlined: true
+    case .auto: effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .darkAqua
+    }
+  }
+
+  private func refresh() {
+    withoutAnimation {
+      updateDimLayer()
+      updateSprites()
+      updateEmitters()
+    }
+  }
+
+  /// Mutating cells through the layer's key paths keeps in-flight particles;
+  /// replacing `emitterCells` would wipe them.
+  private func setCell(_ emitter: CAEmitterLayer, _ name: String, _ property: String, _ value: Any?) {
+    emitter.setValue(value, forKeyPath: "emitterCells.\(name).\(property)")
+  }
+
+  private func updateSprites() {
+    let scale = window?.backingScaleFactor ?? 2
+    let spec = DropSprite.Spec(
+      style: configuration.dropStyle,
+      angleDegrees: angleDegrees,
+      lengthScale: RainGeometry.streakLengthScale(fallSpeed: CGFloat(configuration.fallSpeed)),
+      outlined: isOutlined
     )
-    cell.birthRate = intensity
-    cell.lifetime = Float(dropStyle.lifetime)
-    cell.lifetimeRange = 1.5
+    if let renderedSprite, renderedSprite.spec == spec, renderedSprite.scale == scale { return }
+    let outlineChanged = renderedSprite?.spec.outlined != spec.outlined || renderedSprite?.scale != scale
+    renderedSprite = (spec, scale)
 
-    cell.velocity = fallSpeed
-    cell.velocityRange = fallSpeed * 0.25
-
-    cell.emissionLongitude = angleDegrees * .pi / 180
-
-    cell.scale = dropStyle.scale
-    cell.scaleRange = dropStyle.scale * 0.1
-    cell.alphaSpeed = -0.3
-
-    // Apply blur for soft styles
-    if dropStyle == .softBlur {
-      cell.birthRate = intensity * 0.8
+    let drop = DropSprite.image(spec, scale: scale)
+    for index in DepthLayer.all.indices {
+      setCell(rainEmitter, Self.rainCellName(index), "contents", drop)
+      setCell(rainEmitter, Self.rainCellName(index), "contentsScale", scale)
+    }
+    if outlineChanged {
+      setCell(splashEmitter, Self.splashCellName, "contents", DropSprite.splashImage(outlined: spec.outlined, scale: scale))
+      setCell(splashEmitter, Self.splashCellName, "contentsScale", scale)
     }
 
-    return cell
+    let renderMode: CAEmitterLayerRenderMode = spec.outlined ? .unordered : .additive
+    rainEmitter.renderMode = renderMode
+    splashEmitter.renderMode = renderMode
   }
 
-  private func updateRainCell() {
-    rainEmitter.emitterCells = [makeRainCell()]
+  private func updateEmitters() {
+    let area = rainContainer.bounds
+    let angle = angleDegrees
+    let line = RainGeometry.emitterLine(in: area, angleDegrees: angle)
+    rainEmitter.emitterPosition = line.position
+    rainEmitter.emitterSize = CGSize(width: line.width, height: 1)
+
+    let fallSpeed = CGFloat(configuration.fallSpeed)
+    let opacity = CGFloat(configuration.opacity)
+    let tint = configuration.dropColor.nsColor
+    // Intensity is per 1000 pt of width; the emitter line is wider than the
+    // screen when the wind blows, and drops from the extra width land on it.
+    let ratePerShare = CGFloat(configuration.intensity) * line.width / 1000
+    var splashRate: CGFloat = 0
+
+    for (index, depth) in DepthLayer.all.enumerated() {
+      let share = configuration.depthEnabled ? depth.share : (depth == .near ? 1 : 0)
+      let speed = fallSpeed * depth.speedFactor
+      let lifetime = RainGeometry.lifetime(height: area.height, fallSpeed: speed, angleDegrees: angle)
+      let alpha = opacity * depth.alphaFactor
+      let name = Self.rainCellName(index)
+
+      setCell(rainEmitter, name, "birthRate", Float(ratePerShare * share))
+      setCell(rainEmitter, name, "lifetime", Float(lifetime))
+      setCell(rainEmitter, name, "velocity", speed)
+      setCell(rainEmitter, name, "velocityRange", speed * RainGeometry.velocitySpread)
+      setCell(rainEmitter, name, "emissionLongitude", RainGeometry.radians(angle))
+      setCell(rainEmitter, name, "color", tint.withAlphaComponent(alpha).cgColor)
+      // Fade each drop to 40% of its starting opacity by the time it leaves
+      // the bottom of the screen.
+      setCell(rainEmitter, name, "alphaSpeed", Float(-alpha * 0.6 / lifetime))
+
+      if depth.splashes {
+        // Two droplets per drop that lands on the visible width.
+        splashRate += CGFloat(configuration.intensity) * area.width / 1000 * share * 2
+      }
+    }
+
+    splashEmitter.emitterPosition = CGPoint(x: area.midX, y: area.minY + 1)
+    splashEmitter.emitterSize = CGSize(width: area.width, height: 1)
+    let splash = Self.splashCellName
+    setCell(splashEmitter, splash, "birthRate", Float(configuration.splashesEnabled ? splashRate : 0))
+    setCell(splashEmitter, splash, "velocity", 60 + fallSpeed * 0.05)
+    setCell(splashEmitter, splash, "velocityRange", 40)
+    setCell(splashEmitter, splash, "color", tint.withAlphaComponent(opacity * 0.8).cgColor)
+    setCell(splashEmitter, splash, "alphaSpeed", Float(-opacity * 1.6))
   }
 
-  private static func dropImage(color: NSColor, style: DropStyle, angleDegrees: CGFloat) -> CGImage {
-      let size: CGSize
-      let draw: (CGContext, CGSize) -> Void
+  private func updateDimLayer() {
+    dimLayer.isHidden = !configuration.dimEnabled
+    let opacity = CGFloat(configuration.dimOpacity)
+    func black(_ alpha: CGFloat) -> CGColor { NSColor.black.withAlphaComponent(min(alpha, 0.95)).cgColor }
 
-      switch style {
-      case .fineMist:
-          size = CGSize(width: 2, height: 4)
-          draw = { context, size in
-              let path = CGPath(
-                  roundedRect: CGRect(origin: .zero, size: size),
-                  cornerWidth: 1, cornerHeight: 1,
-                  transform: nil
-              )
-              context.addPath(path)
-              context.fillPath()
-          }
-      case .longStreaks:
-          size = CGSize(width: 1, height: 16)
-          draw = { context, size in
-              context.move(to: CGPoint(x: 0.5, y: 0))
-              context.addLine(to: CGPoint(x: 0.5, y: size.height))
-              context.setLineWidth(1)
-              context.strokePath()
-          }
-      case .heavyDrops:
-          size = CGSize(width: 4, height: 16)
-          draw = { context, size in
-              let path = CGPath(
-                  roundedRect: CGRect(origin: .zero, size: size),
-                  cornerWidth: 2, cornerHeight: 2,
-                  transform: nil
-              )
-              context.addPath(path)
-              context.fillPath()
-          }
-      case .softBlur:
-          size = CGSize(width: 3, height: 12)
-          draw = { context, size in
-              let path = CGPath(
-                  roundedRect: CGRect(origin: .zero, size: size),
-                  cornerWidth: 1.5, cornerHeight: 1.5,
-                  transform: nil
-              )
-              context.addPath(path)
-              context.fillPath()
-          }
-      case .crispDrops:
-          size = CGSize(width: 1, height: 12)
-          draw = { context, size in
-              let path = CGPath(
-                  roundedRect: CGRect(origin: .zero, size: size),
-                  cornerWidth: 0.5, cornerHeight: 0.5,
-                  transform: nil
-              )
-              context.addPath(path)
-              context.fillPath()
-          }
-      }
-
-      return renderCGImage(size: size, color: color, angleDegrees: angleDegrees, draw: draw)
+    switch configuration.dimStyle {
+    case .flat:
+      dimLayer.type = .axial
+      dimLayer.colors = [black(opacity), black(opacity)]
+    case .vignette:
+      dimLayer.type = .radial
+      dimLayer.startPoint = CGPoint(x: 0.5, y: 0.5)
+      dimLayer.endPoint = CGPoint(x: 1, y: 1)
+      dimLayer.colors = [black(opacity * 0.3), black(opacity * 1.4)]
+    case .stormSky:
+      dimLayer.type = .axial
+      // Unit coordinates are y-up: darker slate at the top, lighter below.
+      dimLayer.startPoint = CGPoint(x: 0.5, y: 1)
+      dimLayer.endPoint = CGPoint(x: 0.5, y: 0)
+      dimLayer.colors = [
+        NSColor(srgbRed: 0.06, green: 0.08, blue: 0.13, alpha: min(opacity * 1.15, 0.95)).cgColor,
+        NSColor(srgbRed: 0.12, green: 0.15, blue: 0.22, alpha: opacity * 0.8).cgColor,
+      ]
+    }
   }
 
-  private static func renderCGImage(
-      size: CGSize,
-      color: NSColor,
-      angleDegrees: CGFloat,
-      draw: (CGContext, CGSize) -> Void
-  ) -> CGImage {
-      let scale: CGFloat = 2.0
-      let pixelWidth = Int(size.width * scale)
-      let pixelHeight = Int(size.height * scale)
-
-      let colorSpace = CGColorSpaceCreateDeviceRGB()
-      guard
-          let context = CGContext(
-              data: nil,
-              width: pixelWidth,
-              height: pixelHeight,
-              bitsPerComponent: 8,
-              bytesPerRow: 0,
-              space: colorSpace,
-              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-          )
-      else {
-          fatalError("RainView: failed to create CGContext for procedural image")
-      }
-
-      context.scaleBy(x: scale, y: scale)
-
-      let radians = angleDegrees * .pi / 180
-      context.translateBy(x: size.width / 2, y: size.height / 2)
-      context.rotate(by: radians)
-      context.translateBy(x: -size.width / 2, y: -size.height / 2)
-
-      let rgbColor = color.usingColorSpace(.deviceRGB) ?? color
-      context.setFillColor(rgbColor.cgColor)
-      draw(context, size)
-
-      guard let image = context.makeImage() else {
-          fatalError("RainView: failed to render procedural image")
-      }
-      return image
+  private func withoutAnimation(_ body: () -> Void) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    body()
+    CATransaction.commit()
   }
 }

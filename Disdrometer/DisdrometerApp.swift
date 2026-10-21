@@ -18,8 +18,10 @@ struct DisdrometerApp: App {
   var body: some Scene {
     // MenuBarExtra gives us the little menu bar icon + dropdown for free.
     // This is the only "visible" UI surface in the whole app.
-    MenuBarExtra("Rain", systemImage: "cloud.rain.fill") {
+    MenuBarExtra {
       MenuBarView(controller: appDelegate.rainController)
+    } label: {
+      MenuBarIcon(controller: appDelegate.rainController)
     }
     .menuBarExtraStyle(.window)
   }
@@ -33,20 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // while you're iterating in Xcode.
     NSApp.setActivationPolicy(.accessory)
 
+    // Shows rain only if it was left on, and watches for screen and
+    // system changes from here on.
     rainController.start()
-
-    // Rebuild overlay windows if the user adds/removes a monitor or
-    // changes resolution.
-    NotificationCenter.default.addObserver(
-      forName: NSApplication.didChangeScreenParametersNotification,
-      object: nil,
-      queue: .main
-    ) { [weak self] _ in
-      self?.rainController.rebuildWindowsForScreens()
-    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
-    rainController.stop()
+    rainController.shutdown()
   }
 }

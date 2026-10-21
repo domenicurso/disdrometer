@@ -2,18 +2,32 @@
 //  RainWindow.swift
 //  Disdrometer
 //
-//  Created by Dylan Fraser on 6/17/26.
-//  Click-through NSWindow that sits over (or under) everything else and
-//  follows you across Spaces
+//  Click-through borderless window that sits either above all app windows
+//  or just above the wallpaper, and follows the user across Spaces. One is
+//  created per enabled NSScreen.
 //
-//  One gets created per NSScreen so rain covers every monitor
+//  Created by Dylan Fraser on 6/17/26.
 //
 
 import AppKit
 
 final class RainWindow: NSWindow {
+  let rainView: RainView
 
-  init(screen: NSScreen) {
+  var placement: OverlayPlacement {
+    didSet { level = placement.windowLevel }
+  }
+
+  /// Keeps the rain out of screenshots, recordings and screen sharing.
+  var hiddenFromCapture: Bool {
+    get { sharingType == .none }
+    set { sharingType = newValue ? .none : .readOnly }
+  }
+
+  init(screen: NSScreen, placement: OverlayPlacement) {
+    self.placement = placement
+    rainView = RainView(frame: CGRect(origin: .zero, size: screen.frame.size))
+
     super.init(
       contentRect: screen.frame,
       styleMask: [.borderless],
@@ -21,39 +35,32 @@ final class RainWindow: NSWindow {
       defer: false
     )
 
-    configure(for: screen)
-  }
-
-  private func configure(for screen: NSScreen) {
     // Visual transparency
     backgroundColor = .clear
     isOpaque = false
     hasShadow = false
 
-    level = .statusBar
+    level = placement.windowLevel
     ignoresMouseEvents = true
 
     collectionBehavior = [
       .canJoinAllSpaces, // follow the user across spaces/full-screen apps
       .stationary, // don't animate this window during space transitions
       .fullScreenAuxiliary, // allowed to show alongside full-screen apps
-      .ignoresCycle,
+      .ignoresCycle, // skip in Cmd-` window cycling
     ]
 
-    // Don't let this window become key/main, and don't release it on
-    // close (we manage its lifecycle manually from RainController)
+    // RainController owns the window's lifecycle, so don't release on close.
     isReleasedWhenClosed = false
 
-    // Cover the full screen, including area the menu bar covers
+    // Cover the full screen, including the menu bar area.
     setFrame(screen.frame, display: true)
 
-    // The actual rain rendering lives in RainView, attached as the
-    // content view
-    let rainView = RainView(frame: screen.frame)
     rainView.autoresizingMask = [.width, .height]
     contentView = rainView
   }
 
+  // Never take focus away from the user's apps.
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 }

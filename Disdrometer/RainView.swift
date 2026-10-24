@@ -2,9 +2,8 @@
 //  RainView.swift
 //  Disdrometer
 //
-//  Layer-backed view that renders the rain: a dimming layer, a clipped
-//  container holding the rain and splash emitters, and a lightning flash
-//  layer on top. Settings arrive as a RainConfiguration and are applied to
+//  Layer-backed view that renders the rain: a container holding the rain
+//  and splash emitters, and a lightning flash layer on top. Settings arrive as a RainConfiguration and are applied to
 //  the live emitter cells so falling drops aren't reset.
 //
 //  Created by Dylan Fraser on 6/17/26.
@@ -17,7 +16,6 @@ final class RainView: NSView {
 
   private static func rainCellName(_ index: Int) -> String { "rain\(index)" }
 
-  private let dimLayer = CAGradientLayer()
   private let rainContainer = CALayer()
   private let rainEmitter = CAEmitterLayer()
   private let splashEmitter = CAEmitterLayer()
@@ -36,13 +34,6 @@ final class RainView: NSView {
   var gustOffsetDegrees: CGFloat = 0 {
     didSet {
       if gustOffsetDegrees != oldValue { refresh() }
-    }
-  }
-
-  /// Height at the top kept free of rain, e.g. for the menu bar.
-  var topInset: CGFloat = 0 {
-    didSet {
-      if topInset != oldValue { needsLayout = true }
     }
   }
 
@@ -85,7 +76,6 @@ final class RainView: NSView {
     flashLayer.backgroundColor = NSColor.white.cgColor
     flashLayer.opacity = 0
 
-    rootLayer.addSublayer(dimLayer)
     rootLayer.addSublayer(rainContainer)
     rainContainer.addSublayer(rainEmitter)
     rainContainer.addSublayer(splashEmitter)
@@ -97,10 +87,8 @@ final class RainView: NSView {
   override func layout() {
     super.layout()
     withoutAnimation {
-      dimLayer.frame = bounds
       flashLayer.frame = bounds
-      rainContainer.frame = CGRect(
-        x: 0, y: 0, width: bounds.width, height: max(bounds.height - topInset, 0))
+      rainContainer.frame = bounds
     }
     refresh()
   }
@@ -142,7 +130,6 @@ final class RainView: NSView {
 
   private func refresh() {
     withoutAnimation {
-      updateDimLayer()
       updateSprites()
       updateEmitters()
     }
@@ -227,32 +214,6 @@ final class RainView: NSView {
     setCell(splashEmitter, splash, "velocityRange", 40)
     setCell(splashEmitter, splash, "color", tint.withAlphaComponent(opacity * 0.8).cgColor)
     setCell(splashEmitter, splash, "alphaSpeed", Float(-opacity * 1.6))
-  }
-
-  private func updateDimLayer() {
-    dimLayer.isHidden = !configuration.dimEnabled
-    let opacity = CGFloat(configuration.dimOpacity)
-    func black(_ alpha: CGFloat) -> CGColor { NSColor.black.withAlphaComponent(min(alpha, 0.95)).cgColor }
-
-    switch configuration.dimStyle {
-    case .flat:
-      dimLayer.type = .axial
-      dimLayer.colors = [black(opacity), black(opacity)]
-    case .vignette:
-      dimLayer.type = .radial
-      dimLayer.startPoint = CGPoint(x: 0.5, y: 0.5)
-      dimLayer.endPoint = CGPoint(x: 1, y: 1)
-      dimLayer.colors = [black(opacity * 0.3), black(opacity * 1.4)]
-    case .stormSky:
-      dimLayer.type = .axial
-      // Unit coordinates are y-up: darker slate at the top, lighter below.
-      dimLayer.startPoint = CGPoint(x: 0.5, y: 1)
-      dimLayer.endPoint = CGPoint(x: 0.5, y: 0)
-      dimLayer.colors = [
-        NSColor(srgbRed: 0.06, green: 0.08, blue: 0.13, alpha: min(opacity * 1.15, 0.95)).cgColor,
-        NSColor(srgbRed: 0.12, green: 0.15, blue: 0.22, alpha: opacity * 0.8).cgColor,
-      ]
-    }
   }
 
   private func withoutAnimation(_ body: () -> Void) {

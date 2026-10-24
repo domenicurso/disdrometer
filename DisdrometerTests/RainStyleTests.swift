@@ -60,7 +60,6 @@ struct RainConfigurationDefaultTests {
     #expect(RainConfiguration.fallSpeedRange.contains(config.fallSpeed))
     #expect(RainConfiguration.angleRange.contains(config.angleDegrees))
     #expect(RainConfiguration.opacityRange.contains(config.opacity))
-    #expect(RainConfiguration.dimOpacityRange.contains(config.dimOpacity))
   }
 
   @Test func depthAndSplashesEnabled() {
@@ -99,31 +98,6 @@ struct DepthLayerTests {
   }
 }
 
-@Suite("DisplayInfo.disambiguatedNames")
-struct DisplayNameTests {
-  @Test func uniqueNamesUnchanged() {
-    let names = ["Built-in Retina Display", "DELL U2720Q", "LG UltraFine"]
-    #expect(DisplayInfo.disambiguatedNames(names) == names)
-  }
-
-  @Test func duplicatesNumberedInOrder() {
-    #expect(DisplayInfo.disambiguatedNames(["DELL", "DELL"]) == ["DELL (1)", "DELL (2)"])
-    #expect(DisplayInfo.disambiguatedNames(["LG", "LG", "LG"]) == ["LG (1)", "LG (2)", "LG (3)"])
-  }
-
-  @Test func mixed() {
-    let names = ["DELL", "Built-in", "DELL", "LG", "LG", "DELL"]
-    #expect(
-      DisplayInfo.disambiguatedNames(names)
-        == ["DELL (1)", "Built-in", "DELL (2)", "LG (1)", "LG (2)", "DELL (3)"]
-    )
-  }
-
-  @Test func empty() {
-    #expect(DisplayInfo.disambiguatedNames([]).isEmpty)
-  }
-}
-
 @Suite("Persisted enum raw values")
 struct PersistedEnumTests {
   private func checkRoundTrip<E: RawRepresentable & CaseIterable & Equatable>(_: E.Type)
@@ -136,8 +110,6 @@ struct PersistedEnumTests {
   }
 
   @Test func blendMode() { checkRoundTrip(BlendMode.self) }
-  @Test func dimStyle() { checkRoundTrip(DimStyle.self) }
-  @Test func overlayPlacement() { checkRoundTrip(OverlayPlacement.self) }
   @Test func dropColor() { checkRoundTrip(DropColor.self) }
   @Test func dropStyle() { checkRoundTrip(DropStyle.self) }
 }

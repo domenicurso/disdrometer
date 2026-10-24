@@ -5,15 +5,15 @@ A lightweight macOS menu-bar app that adds a customizable rain overlay to your d
 ## Features
 
 * **Lives in the menu bar:** No Dock icon clutter. All controls are tucked away in the menu bar dropdown, and the icon shows at a glance whether it's raining, paused or off.
-* **Multi-display support:** Covers every connected monitor, with a per-display switch when more than one is attached.
+* **Multi-display support:** Covers every connected monitor.
 * **Click-through overlays:** The rain windows ignore mouse events, so they never interfere with your actual work.
-* **Above windows or desktop only:** Rain over everything, or just over the wallpaper, behind your apps.
 * **Layered, natural-looking rain:** Three depth layers for parallax, tapered streaks that stretch with speed, splashes along the bottom edge, optional wind gusts and lightning.
+* **Rain sounds:** Optional recorded rain, wind and thunder, mixed live to match what's on screen.
 * **Visible on any background:** An outlined drop style for light windows, picked automatically in Light Mode.
 * **Stays out of your screenshots:** Hidden from screenshots, recordings and screen sharing by default.
 * **Hardware-accelerated:** Uses `CAEmitterLayer`, with drop lifetimes sized to the screen so no time is spent on off-screen particles. Rain fades smoothly in and out.
 * **Battery and accessibility aware:** Pauses automatically when the screen is locked or asleep, and optionally in Low Power Mode or when Reduce Motion is on.
-* **Tweakable on the fly:** Adjust intensity, fall speed, wind angle, opacity, drop style, colour and background dimming. Settings save automatically via `UserDefaults`.
+* **Tweakable on the fly:** Adjust intensity, fall speed, wind angle, opacity, drop style and colour. Settings save automatically via `UserDefaults`.
 * **Launch at login:** One toggle, via `SMAppService`.
 
 ## Requirements
@@ -60,9 +60,11 @@ MenuBarView.swift      → The SwiftUI dropdown (sliders, pickers, toggles, Rese
 RainController.swift   → Owns settings, pause logic, launch-at-login and the rain windows
 SystemMonitor.swift    → Watches lock, display sleep, user switching, Low Power Mode, Reduce Motion
 EffectsScheduler.swift → Times wind gusts and lightning, shared across displays
-RainWindow.swift       → The borderless, click-through NSWindow (one per enabled display)
-RainView.swift         → The NSView hosting the rain/splash emitters, dimming and lightning layers
-RainStyle.swift        → Drop styles, colours, blending, dimming, depth layers and the RainConfiguration snapshot
+RainSound.swift        → Mixes the rain, wind and thunder recordings with AVAudioEngine
+Sounds/                → The recordings (see below)
+RainWindow.swift       → The borderless, click-through NSWindow (one per display)
+RainView.swift         → The NSView hosting the rain/splash emitters and lightning layer
+RainStyle.swift        → Drop styles, colours, blending, depth layers and the RainConfiguration snapshot
 DropSprite.swift       → Pure emitter geometry and procedural drop sprite rendering
 ```
 
@@ -88,21 +90,50 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 | **Wind Gusts** | The wind angle sways gently over time |
 | **Lightning** | Occasional dim double-flicker. Off by default and always disabled while Reduce Motion is on |
 | **Blending** | Glow (best on dark backgrounds), Outlined (visible on light ones), or Auto (follows Light/Dark Mode) |
-| **Background Dimming** | Flat, Vignette or Storm Sky, at 0–80% |
 
-**Screen**
+**Sound**
 
 | Setting | What it does |
 | --- | --- |
-| **Placement** | Above Windows, or Desktop Only (over the wallpaper, behind your apps) |
-| **Keep Menu Bar Clear** | Stops the rain below the menu bar |
-| **Hide from Screenshots & Sharing** | On by default |
-| **Displays** | Per-display on/off, shown when more than one display is connected |
+| **Rain & Wind Sounds** | Off by default. Intensity crossfades light, medium and heavy rain; faster rain sounds crisper; wind follows the angle and gusts; Splashes add close-up drops, Depth Layers a distant wash, and each lightning flash brings thunder from a random distance |
+| **Volume** | 0–100% |
 
 **Options**
 
 * **Launch at Login**
+* **Hide from Screenshots & Sharing** (on by default)
 * **Pause in Low Power Mode** (on by default)
 * **Pause when Reduce Motion is on** (on by default)
+
+## Sound recordings
+
+Recordings go in `Disdrometer/Sounds/` (m4a, caf, wav, aiff or mp3). Clips don't need to be prepared as loops: the app blends each one's last two seconds into its start. 20–40 second clips are plenty, and keep memory use down.
+
+| File | Used for |
+| --- | --- |
+| `rain-light`, `rain-medium`, `rain-heavy` | The rain bed, crossfaded by intensity. At least one is required; missing ones borrow the nearest |
+| `rain-patter` | Close-up drops on a surface, for Splashes |
+| `wind` | Wind, for the wind angle and gusts |
+| `thunder…` | Any number of thunder clips, e.g. `thunder-1`, `thunder-2` |
+
+Only use recordings you have the rights to ship.
+
+### Credits
+
+The bundled recordings are all [CC0](https://creativecommons.org/publicdomain/zero/1.0/) field recordings from Freesound, trimmed, levelled and encoded to AAC. Attribution isn't required, but thank you to:
+
+| File | Source |
+| --- | --- |
+| `rain-light` | [Rain light 1 (rural)](https://freesound.org/people/jmbphilmes/sounds/200271/) by jmbphilmes |
+| `rain-medium`, `rain-heavy` | [Rain heavy 1 (rural)](https://freesound.org/people/jmbphilmes/sounds/200270/) by jmbphilmes (its quieter opening and its peak) |
+| `rain-patter` | [rain drops splatty on ground with leaves close](https://freesound.org/people/kyles/sounds/451150/) by kyles |
+| `wind` | [Wind blowing in the bush on the top of Kitt Peak mountain](https://freesound.org/people/felix.blume/sounds/135193/) by felix.blume |
+| `thunder-1` | [Heavy Thunder Strike - no Rain](https://freesound.org/people/BlueDelta/sounds/446753/) by BlueDelta |
+| `thunder-2` | [Thunder Clap OWB KY](https://freesound.org/people/Dave%20Welsh/sounds/194364/) by Dave Welsh |
+| `thunder-3` | [Thunderclap](https://freesound.org/people/Fission9/sounds/534023/) by Fission9 |
+| `thunder-4` | [Distant rumbles](https://freesound.org/people/richwise/sounds/584946/) by richwise |
+| `thunder-5` | [thunder 2](https://freesound.org/people/elmoustachio/sounds/476736/) by elmoustachio |
+
+The rain recordings are mono; the bundled loops are stereo, built from two different stretches of each.
 
 ---

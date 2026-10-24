@@ -2,9 +2,8 @@
 //  RainWindow.swift
 //  Disdrometer
 //
-//  Click-through borderless window that sits either above all app windows
-//  or just above the wallpaper, and follows the user across Spaces. One is
-//  created per enabled NSScreen.
+//  Click-through borderless window that sits above all app windows and
+//  follows the user across Spaces. One is created per NSScreen.
 //
 //  Created by Dylan Fraser on 6/17/26.
 //
@@ -14,18 +13,13 @@ import AppKit
 final class RainWindow: NSWindow {
   let rainView: RainView
 
-  var placement: OverlayPlacement {
-    didSet { level = placement.windowLevel }
-  }
-
   /// Keeps the rain out of screenshots, recordings and screen sharing.
   var hiddenFromCapture: Bool {
     get { sharingType == .none }
     set { sharingType = newValue ? .none : .readOnly }
   }
 
-  init(screen: NSScreen, placement: OverlayPlacement) {
-    self.placement = placement
+  init(screen: NSScreen) {
     rainView = RainView(frame: CGRect(origin: .zero, size: screen.frame.size))
 
     super.init(
@@ -40,7 +34,7 @@ final class RainWindow: NSWindow {
     isOpaque = false
     hasShadow = false
 
-    level = placement.windowLevel
+    level = .statusBar
     ignoresMouseEvents = true
 
     collectionBehavior = [

@@ -4,7 +4,7 @@
 //
 //  The central coordinator for the application. It owns the user settings
 //  (persisted via UserDefaults), decides whether rain should currently be
-//  showing, and manages one RainWindow per enabled screen. It is the single
+//  showing, and manages one RainWindow per screen and the rain sounds. It is the single
 //  source of truth for the menu bar UI and the rendering layers.
 //
 //  Created by Dylan Fraser on 6/17/26.
@@ -33,23 +33,6 @@ enum PauseReason: Equatable {
   }
 }
 
-struct DisplayInfo: Identifiable, Equatable {
-  let id: String
-  let name: String
-
-  /// Appends " (1)", " (2)"… to names shared by more than one display, in
-  /// the order given (left to right).
-  static func disambiguatedNames(_ names: [String]) -> [String] {
-    let counts = Dictionary(names.map { ($0, 1) }, uniquingKeysWith: +)
-    var seen: [String: Int] = [:]
-    return names.map { name in
-      guard counts[name, default: 0] > 1 else { return name }
-      seen[name, default: 0] += 1
-      return "\(name) (\(seen[name]!))"
-    }
-  }
-}
-
 final class RainController: ObservableObject {
   private enum Key: String {
     case isRunning
@@ -64,16 +47,14 @@ final class RainController: ObservableObject {
     case splashesEnabled
     case gustsEnabled
     case lightningEnabled
-    case dimEnabled
-    case dimStyle
-    case dimOpacity
-    case placement
-    case avoidMenuBar
+    case soundEnabled
+    case soundVolume
     case hideFromCapture
-    case disabledDisplays
     case pauseInLowPowerMode
     case respectReduceMotion
   }
+
+  static let soundVolumeRange: ClosedRange<Double> = 0...1
 
   /// Seconds for rain to fade in or out when it starts, stops or pauses.
   private static let fadeDuration: TimeInterval = 0.8
@@ -128,34 +109,17 @@ final class RainController: ObservableObject {
     didSet { save(lightningEnabled, for: .lightningEnabled); updateEffects() }
   }
 
-  @Published var dimEnabled: Bool {
-    didSet { save(dimEnabled, for: .dimEnabled); pushConfiguration() }
+  /// Rain, wind and thunder sounds that follow the visual effects.
+  @Published var soundEnabled: Bool {
+    didSet { save(soundEnabled, for: .soundEnabled); updateEffects() }
   }
 
-  @Published var dimStyle: DimStyle {
-    didSet { save(dimStyle.rawValue, for: .dimStyle); pushConfiguration() }
-  }
-
-  @Published var dimOpacity: Double {
-    didSet { save(dimOpacity, for: .dimOpacity); pushConfiguration() }
-  }
-
-  @Published var placement: OverlayPlacement {
-    didSet { save(placement.rawValue, for: .placement); syncWindows() }
-  }
-
-  /// Keep the menu bar strip free of rain.
-  @Published var avoidMenuBar: Bool {
-    didSet { save(avoidMenuBar, for: .avoidMenuBar); syncWindows() }
+  @Published var soundVolume: Double {
+    didSet { save(soundVolume, for: .soundVolume); sound.volume = soundVolume }
   }
 
   @Published var hideFromCapture: Bool {
     didSet { save(hideFromCapture, for: .hideFromCapture); syncWindows() }
-  }
-
-  /// Display UUIDs the user has switched rain off for.
-  @Published var disabledDisplays: Set<String> {
-    didSet { save(Array(disabledDisplays).sorted(), for: .disabledDisplays); syncWindows() }
   }
 
   @Published var pauseInLowPowerMode: Bool {
@@ -169,7 +133,6 @@ final class RainController: ObservableObject {
   // MARK: - Derived state
 
   @Published private(set) var pauseReason: PauseReason?
-  @Published private(set) var displays: [DisplayInfo] = []
   @Published private(set) var reduceMotionOn = false
   @Published private(set) var launchAtLoginStatus = SMAppService.mainApp.status
   @Published private(set) var launchAtLoginError: String?
@@ -190,10 +153,7 @@ final class RainController: ObservableObject {
       dropColor: dropColor,
       blendMode: blendMode,
       depthEnabled: depthEnabled,
-      splashesEnabled: splashesEnabled,
-      dimEnabled: dimEnabled,
-      dimStyle: dimStyle,
-      dimOpacity: dimOpacity
+      splashesEnabled: splashesEnabled
     )
   }
 
@@ -213,6 +173,7 @@ final class RainController: ObservableObject {
   private var windows: [String: RainWindow] = [:]
   private let monitor = SystemMonitor()
   private let effects = EffectsScheduler()
+  private let sound = RainSound()
   private var gustOffset: CGFloat = 0
   private var screenObserver: NSObjectProtocol?
   /// Windows are only created after `start()`, which keeps SwiftUI previews
@@ -233,15 +194,12 @@ final class RainController: ObservableObject {
     splashesEnabled = Self.load(.splashesEnabled) ?? defaults.splashesEnabled
     gustsEnabled = Self.load(.gustsEnabled) ?? false
     lightningEnabled = Self.load(.lightningEnabled) ?? false
-    dimEnabled = Self.load(.dimEnabled) ?? defaults.dimEnabled
-    dimStyle = Self.load(.dimStyle).flatMap { DimStyle(rawValue: $0) } ?? defaults.dimStyle
-    dimOpacity = Self.load(.dimOpacity, default: defaults.dimOpacity, in: RainConfiguration.dimOpacityRange)
-    placement = Self.load(.placement).flatMap { OverlayPlacement(rawValue: $0) } ?? .aboveWindows
-    avoidMenuBar = Self.load(.avoidMenuBar) ?? false
+    soundEnabled = Self.load(.soundEnabled) ?? false
+    soundVolume = Self.load(.soundVolume, default: 0.5, in: Self.soundVolumeRange)
     hideFromCapture = Self.load(.hideFromCapture) ?? true
-    disabledDisplays = Set(Self.load(.disabledDisplays) ?? [String]())
     pauseInLowPowerMode = Self.load(.pauseInLowPowerMode) ?? true
     respectReduceMotion = Self.load(.respectReduceMotion) ?? true
+    sound.volume = soundVolume
   }
 
   // MARK: - Lifecycle
@@ -260,6 +218,7 @@ final class RainController: ObservableObject {
     }
     effects.onLightning = { [weak self] in
       self?.windows.values.forEach { $0.rainView.flashLightning() }
+      self?.sound.playThunder()
     }
 
     screenObserver = NotificationCenter.default.addObserver(
@@ -267,10 +226,9 @@ final class RainController: ObservableObject {
       object: nil,
       queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.screensDidChange() }
+      MainActor.assumeIsolated { self?.syncWindows() }
     }
 
-    refreshDisplays()
     updatePauseReason()
     syncWindows()
   }
@@ -278,6 +236,7 @@ final class RainController: ObservableObject {
   func shutdown() {
     monitor.stop()
     effects.stop()
+    sound.stop()
     if let screenObserver {
       NotificationCenter.default.removeObserver(screenObserver)
     }
@@ -287,8 +246,8 @@ final class RainController: ObservableObject {
     isStarted = false
   }
 
-  /// Restores the rain's look to the defaults. Leaves on/off state,
-  /// per-display choices and system options alone.
+  /// Restores the rain's look to the defaults. Leaves on/off state, sound
+  /// and system options alone.
   func resetToDefaults() {
     let defaults = RainConfiguration.default
     intensity = defaults.intensity
@@ -302,36 +261,6 @@ final class RainController: ObservableObject {
     splashesEnabled = defaults.splashesEnabled
     gustsEnabled = false
     lightningEnabled = false
-    dimEnabled = defaults.dimEnabled
-    dimStyle = defaults.dimStyle
-    dimOpacity = defaults.dimOpacity
-    placement = .aboveWindows
-    avoidMenuBar = false
-  }
-
-  // MARK: - Displays
-
-  func isDisplayEnabled(_ id: String) -> Bool {
-    !disabledDisplays.contains(id)
-  }
-
-  func setDisplay(_ id: String, enabled: Bool) {
-    if enabled {
-      disabledDisplays.remove(id)
-    } else {
-      disabledDisplays.insert(id)
-    }
-  }
-
-  private func screensDidChange() {
-    refreshDisplays()
-    syncWindows()
-  }
-
-  private func refreshDisplays() {
-    let screens = NSScreen.screens.sorted { $0.frame.minX < $1.frame.minX }
-    let names = DisplayInfo.disambiguatedNames(screens.map(\.localizedName))
-    displays = zip(screens, names).map { DisplayInfo(id: $0.displayID, name: $1) }
   }
 
   // MARK: - Launch at login
@@ -380,12 +309,10 @@ final class RainController: ObservableObject {
   }
 
   /// Brings the overlay windows in line with the current state: one window
-  /// per enabled screen while raining, none otherwise. Windows that stay are
+  /// per screen while raining, none otherwise. Windows that stay are
   /// updated in place so their rain keeps falling; others fade in or out.
   private func syncWindows() {
-    let wanted = isStarted && isRaining
-      ? NSScreen.screens.filter { isDisplayEnabled($0.displayID) }
-      : []
+    let wanted = isStarted && isRaining ? NSScreen.screens : []
     let wantedByID = Dictionary(wanted.map { ($0.displayID, $0) }, uniquingKeysWith: { first, _ in first })
 
     for (id, window) in windows where wantedByID[id] == nil {
@@ -400,13 +327,11 @@ final class RainController: ObservableObject {
         window = existing
         window.setFrame(screen.frame, display: false)
       } else {
-        window = RainWindow(screen: screen, placement: placement)
+        window = RainWindow(screen: screen)
         windows[id] = window
         fadeIn(window)
       }
-      window.placement = placement
       window.hiddenFromCapture = hideFromCapture
-      window.rainView.topInset = avoidMenuBar ? max(screen.frame.maxY - screen.visibleFrame.maxY, 0) : 0
       window.rainView.gustOffsetDegrees = gustOffset
       window.rainView.configuration = configuration
     }
@@ -418,6 +343,9 @@ final class RainController: ObservableObject {
     let active = isStarted && isRaining && !windows.isEmpty
     effects.gustsActive = active && gustsEnabled
     effects.lightningActive = active && lightningEnabled && lightningAllowed
+    sound.configuration = configuration
+    sound.gustsEnabled = gustsEnabled
+    sound.isActive = active && soundEnabled
   }
 
   private func fadeIn(_ window: RainWindow) {
@@ -441,6 +369,7 @@ final class RainController: ObservableObject {
   private func pushConfiguration() {
     let configuration = configuration
     windows.values.forEach { $0.rainView.configuration = configuration }
+    sound.configuration = configuration
   }
 
   // MARK: - Persistence

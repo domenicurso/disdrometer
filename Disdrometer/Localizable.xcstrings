@@ -1,7 +1,174 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld drops/s" : {
 
+    },
+    "%lld pt/s" : {
+
+    },
+    "%lld°" : {
+
+    },
+    "About" : {
+
+    },
+    "Amber" : {
+
+    },
+    "Approve in System Settings › General › Login Items." : {
+
+    },
+    "Aqua" : {
+
+    },
+    "Auto" : {
+
+    },
+    "Blending" : {
+
+    },
+    "Color" : {
+
+    },
+    "Crisp Drops" : {
+
+    },
+    "Depth Layers" : {
+
+    },
+    "Disdrometer" : {
+
+    },
+    "Displays asleep" : {
+
+    },
+    "Distant drops fall smaller, slower and dimmer" : {
+
+    },
+    "Drop Style" : {
+
+    },
+    "Drops per second for every 1000 points of screen width" : {
+
+    },
+    "Effects" : {
+
+    },
+    "Fall Speed" : {
+
+    },
+    "Fine Mist" : {
+
+    },
+    "Follows the rain and wind settings. Splashes add drop patter, Depth Layers a distant wash, Lightning brings thunder." : {
+
+    },
+    "Glow" : {
+
+    },
+    "Glow suits dark backgrounds; Outlined stays visible on light ones. Auto follows Light/Dark Mode." : {
+
+    },
+    "Heavy Drops" : {
+
+    },
+    "Hide from Screenshots & Sharing" : {
+
+    },
+    "Ice" : {
+
+    },
+    "Intensity" : {
+
+    },
+    "Launch at Login" : {
+
+    },
+    "Lavender" : {
+
+    },
+    "Lightning" : {
+
+    },
+    "Lightning is off while Reduce Motion is on." : {
+
+    },
+    "Long Streaks" : {
+
+    },
+    "Low Power Mode" : {
+
+    },
+    "Off" : {
+
+    },
+    "Opacity" : {
+
+    },
+    "Options" : {
+
+    },
+    "Outlined" : {
+
+    },
+    "Pause in Low Power Mode" : {
+
+    },
+    "Pause when Reduce Motion is on" : {
+
+    },
+    "Paused: %@" : {
+
+    },
+    "Quit" : {
+
+    },
+    "Rain" : {
+
+    },
+    "Rain & Wind Sounds" : {
+
+    },
+    "Raining" : {
+
+    },
+    "Reduce Motion" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Restore the default look" : {
+
+    },
+    "Screen locked" : {
+
+    },
+    "Soft Blur" : {
+
+    },
+    "Sound" : {
+
+    },
+    "Splashes" : {
+
+    },
+    "User switched" : {
+
+    },
+    "Volume" : {
+
+    },
+    "White" : {
+
+    },
+    "Wind Angle" : {
+
+    },
+    "Wind Gusts" : {
+
+    }
   },
   "version" : "1.0"
 }

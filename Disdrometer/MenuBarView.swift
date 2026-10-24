@@ -4,7 +4,8 @@
 //
 //  SwiftUI view displayed in the menu-bar dropdown. It presents a header
 //  with the on/off switch, the main rain controls, collapsible Effects,
-//  Screen and Options sections, and Reset / About / Quit buttons.
+//  Sound and Options sections, and Reset / About / Quit buttons. Every row
+//  puts its label on the left and its control flush right.
 //
 //  Created by Dylan Fraser on 6/17/26.
 //
@@ -28,7 +29,7 @@ struct MenuBarIcon: View {
 struct MenuBarView: View {
   @ObservedObject var controller: RainController
   @AppStorage("menu.effectsExpanded") private var effectsExpanded = false
-  @AppStorage("menu.screenExpanded") private var screenExpanded = false
+  @AppStorage("menu.soundExpanded") private var soundExpanded = false
   @AppStorage("menu.optionsExpanded") private var optionsExpanded = false
 
   var body: some View {
@@ -81,7 +82,7 @@ struct MenuBarView: View {
 
       VStack(alignment: .leading, spacing: 8) {
         MenuSection(title: "Effects", isExpanded: $effectsExpanded) { effectsSection }
-        MenuSection(title: "Screen", isExpanded: $screenExpanded) { screenSection }
+        MenuSection(title: "Sound", isExpanded: $soundExpanded) { soundSection }
         MenuSection(title: "Options", isExpanded: $optionsExpanded) { optionsSection }
       }
 
@@ -131,11 +132,11 @@ struct MenuBarView: View {
 
   private var effectsSection: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Toggle("Depth Layers", isOn: $controller.depthEnabled)
+      ToggleRow("Depth Layers", isOn: $controller.depthEnabled)
         .help(Text("Distant drops fall smaller, slower and dimmer"))
-      Toggle("Splashes", isOn: $controller.splashesEnabled)
-      Toggle("Wind Gusts", isOn: $controller.gustsEnabled)
-      Toggle("Lightning", isOn: $controller.lightningEnabled)
+      ToggleRow("Splashes", isOn: $controller.splashesEnabled)
+      ToggleRow("Wind Gusts", isOn: $controller.gustsEnabled)
+      ToggleRow("Lightning", isOn: $controller.lightningEnabled)
         .disabled(!controller.lightningAllowed)
       if !controller.lightningAllowed {
         Caption("Lightning is off while Reduce Motion is on.")
@@ -145,50 +146,31 @@ struct MenuBarView: View {
         MenuPicker("Blending", selection: $controller.blendMode, label: \.displayName)
       }
       .help(Text("Glow suits dark backgrounds; Outlined stays visible on light ones. Auto follows Light/Dark Mode."))
-
-      Toggle("Background Dimming", isOn: $controller.dimEnabled)
-      if controller.dimEnabled {
-        LabeledRow("Dim Style") {
-          MenuPicker("Dim Style", selection: $controller.dimStyle, label: \.displayName)
-        }
-        SliderControl(
-          label: "Dim Opacity",
-          value: $controller.dimOpacity,
-          range: RainConfiguration.dimOpacityRange,
-          format: { Text($0, format: .percent.precision(.fractionLength(0))) }
-        )
-      }
     }
   }
 
-  private var screenSection: some View {
+  private var soundSection: some View {
     VStack(alignment: .leading, spacing: 8) {
-      LabeledRow("Placement") {
-        MenuPicker("Placement", selection: $controller.placement, label: \.displayName)
+      ToggleRow("Rain & Wind Sounds", isOn: $controller.soundEnabled)
+      if controller.soundEnabled {
+        SliderControl(
+          label: "Volume",
+          value: $controller.soundVolume,
+          range: RainController.soundVolumeRange,
+          format: { Text($0, format: .percent.precision(.fractionLength(0))) }
+        )
       }
-      Toggle("Keep Menu Bar Clear", isOn: $controller.avoidMenuBar)
-      Toggle("Hide from Screenshots & Sharing", isOn: $controller.hideFromCapture)
-
-      if controller.displays.count > 1 {
-        Text("Displays")
-          .font(.controlLabel)
-          .padding(.top, 4)
-        ForEach(controller.displays) { display in
-          Toggle(
-            display.name,
-            isOn: Binding(
-              get: { controller.isDisplayEnabled(display.id) },
-              set: { controller.setDisplay(display.id, enabled: $0) }
-            )
-          )
-        }
+      if SoundFile.isAvailable {
+        Caption("Follows the rain and wind settings. Splashes add close-up drops, Depth Layers a distant wash, Lightning brings thunder.")
+      } else {
+        Caption("This build has no sound recordings.")
       }
     }
   }
 
   private var optionsSection: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Toggle(
+      ToggleRow(
         "Launch at Login",
         isOn: Binding(
           get: { controller.launchAtLogin },
@@ -203,8 +185,9 @@ struct MenuBarView: View {
           .font(.system(size: 10))
           .foregroundStyle(.red)
       }
-      Toggle("Pause in Low Power Mode", isOn: $controller.pauseInLowPowerMode)
-      Toggle("Pause when Reduce Motion is on", isOn: $controller.respectReduceMotion)
+      ToggleRow("Hide from Screenshots & Sharing", isOn: $controller.hideFromCapture)
+      ToggleRow("Pause in Low Power Mode", isOn: $controller.pauseInLowPowerMode)
+      ToggleRow("Pause when Reduce Motion is on", isOn: $controller.respectReduceMotion)
     }
   }
 }
@@ -241,6 +224,28 @@ private struct Caption: View {
     Text(text)
       .font(.system(size: 10))
       .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// Label on the left, small switch flush right, matching LabeledRow.
+struct ToggleRow: View {
+  let label: LocalizedStringKey
+  @Binding var isOn: Bool
+
+  init(_ label: LocalizedStringKey, isOn: Binding<Bool>) {
+    self.label = label
+    _isOn = isOn
+  }
+
+  var body: some View {
+    Toggle(isOn: $isOn) {
+      Text(label)
+        .font(.controlLabel)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .toggleStyle(.switch)
+    .controlSize(.mini)
   }
 }
 

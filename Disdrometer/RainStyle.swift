@@ -3,8 +3,8 @@
 //  Disdrometer
 //
 //  Value types describing how the rain looks: drop styles, colour presets,
-//  blending, dimming, depth layers, overlay placement, and the configuration
-//  snapshot pushed to each RainView.
+//  blending, depth layers, and the configuration snapshot pushed to each
+//  RainView.
 //
 //  Created by Dylan Fraser on 6/17/26.
 //
@@ -143,48 +143,6 @@ enum BlendMode: String, CaseIterable, Identifiable {
   }
 }
 
-/// Look of the background dimming layer. Raw values are persisted.
-enum DimStyle: String, CaseIterable, Identifiable {
-  case flat
-  case vignette
-  case stormSky
-
-  var id: Self { self }
-
-  var displayName: LocalizedStringResource {
-    switch self {
-    case .flat: "Flat"
-    case .vignette: "Vignette"
-    case .stormSky: "Storm Sky"
-    }
-  }
-}
-
-/// Where the overlay windows sit in the window stack. Raw values are persisted.
-enum OverlayPlacement: String, CaseIterable, Identifiable {
-  case aboveWindows
-  case desktop
-
-  var id: Self { self }
-
-  var displayName: LocalizedStringResource {
-    switch self {
-    case .aboveWindows: "Above Windows"
-    case .desktop: "Desktop Only"
-    }
-  }
-
-  var windowLevel: NSWindow.Level {
-    switch self {
-    case .aboveWindows:
-      .statusBar
-    case .desktop:
-      // Just above the wallpaper, below desktop icons and every app window.
-      NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
-    }
-  }
-}
-
 /// One parallax layer of rain. Distant drops are smaller, slower and dimmer.
 struct DepthLayer: Equatable {
   let scale: CGFloat
@@ -217,9 +175,6 @@ struct RainConfiguration: Equatable {
   var blendMode: BlendMode
   var depthEnabled: Bool
   var splashesEnabled: Bool
-  var dimEnabled: Bool
-  var dimStyle: DimStyle
-  var dimOpacity: Double
 
   static let `default` = RainConfiguration(
     intensity: 150,
@@ -230,17 +185,13 @@ struct RainConfiguration: Equatable {
     dropColor: .ice,
     blendMode: .auto,
     depthEnabled: true,
-    splashesEnabled: true,
-    dimEnabled: false,
-    dimStyle: .flat,
-    dimOpacity: 0.3
+    splashesEnabled: true
   )
 
   static let intensityRange: ClosedRange<Double> = 20...400
   static let fallSpeedRange: ClosedRange<Double> = 200...1600
   static let angleRange: ClosedRange<Double> = -30...30
   static let opacityRange: ClosedRange<Double> = 0.1...1.0
-  static let dimOpacityRange: ClosedRange<Double> = 0.0...0.8
 }
 
 extension ClosedRange {

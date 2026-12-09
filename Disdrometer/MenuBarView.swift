@@ -34,10 +34,9 @@ struct MenuBarView: View {
   @AppStorage("menu.optionsExpanded") private var optionsExpanded = false
 
   var body: some View {
-    // MenuBarExtra can initially propose a near-zero height; a scroll view must request its viewport.
-    ScrollView { controls }
-      .frame(
-        width: 280, height: min(780, max(300, (NSScreen.main?.visibleFrame.height ?? 800) - 80)))
+    MenuViewport {
+      controls
+    }
   }
 
   private var controls: some View {

@@ -1,26 +1,5 @@
 import SwiftUI
 
-/// Collapsible group with a semibold header, styled like the other labels.
-struct MenuSection<Content: View>: View {
-  let title: LocalizedStringKey
-  @Binding var isExpanded: Bool
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    DisclosureGroup(isExpanded: $isExpanded) {
-      content
-        .font(.system(size: 11))
-        .padding(.top, 6)
-    } label: {
-      Text(title)
-        .font(.controlLabel)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { withAnimation { isExpanded.toggle() } }
-    }
-  }
-}
-
 struct Caption: View {
   let text: LocalizedStringKey
 

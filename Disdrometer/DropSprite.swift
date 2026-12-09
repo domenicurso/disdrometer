@@ -11,63 +11,6 @@
 import AppKit
 import CoreImage
 
-enum RainGeometry {
-  /// Distance above and below the screen that drops spawn and die in, so
-  /// they never pop in or out on screen.
-  static let margin: CGFloat = 30
-
-  /// Fraction of the fall speed used as the emitter's velocity range.
-  static let velocitySpread: CGFloat = 0.25
-
-  /// Peak wind change from gusts, in degrees either side of the set angle.
-  static let gustAmplitude: CGFloat = 6
-
-  static func radians(_ degrees: CGFloat) -> CGFloat {
-    degrees * .pi / 180
-  }
-
-  /// Horizontal distance a drop drifts while falling `height` points.
-  static func horizontalDrift(overHeight height: CGFloat, angleDegrees: CGFloat) -> CGFloat {
-    tan(radians(angleDegrees)) * height
-  }
-
-  /// Centre and width of the emitter line so drops cover the whole screen
-  /// regardless of wind angle.
-  static func emitterLine(in bounds: CGRect, angleDegrees: CGFloat) -> (position: CGPoint, width: CGFloat) {
-    let drift = horizontalDrift(overHeight: bounds.height + 2 * margin, angleDegrees: angleDegrees)
-    let position = CGPoint(x: bounds.midX - drift / 2, y: bounds.maxY + margin)
-    return (position, bounds.width + abs(drift) + 2 * margin)
-  }
-
-  /// Seconds the slowest drop needs to fall from the emitter to below the
-  /// bottom edge. Anything longer simulates invisible particles.
-  static func lifetime(height: CGFloat, fallSpeed: CGFloat, angleDegrees: CGFloat) -> CGFloat {
-    let slowest = max(fallSpeed * (1 - velocitySpread), 1)
-    let verticalSpeed = slowest * cos(radians(angleDegrees))
-    return (height + 2 * margin) / verticalSpeed
-  }
-
-  /// How much longer than its reference size a streak is drawn at
-  /// `fallSpeed`. Quantised to tenths so dragging the speed slider only
-  /// re-renders the sprite occasionally.
-  static func streakLengthScale(fallSpeed: CGFloat) -> CGFloat {
-    let range = RainConfiguration.fallSpeedRange
-    let t = (CGFloat(range.clamp(Double(fallSpeed))) - range.lowerBound) / (range.upperBound - range.lowerBound)
-    return ((0.75 + 0.6 * t) * 10).rounded() / 10
-  }
-
-  /// Smooth, non-repeating-looking wind variation in degrees, bounded by
-  /// `gustAmplitude`.
-  static func gustOffset(at time: TimeInterval) -> CGFloat {
-    let t = CGFloat(time)
-    let wave =
-      0.6 * sin(2 * .pi * t / 13)
-      + 0.3 * sin(2 * .pi * t / 5.3 + 1.3)
-      + 0.1 * sin(2 * .pi * t / 2.1 + 2.7)
-    return gustAmplitude * wave
-  }
-}
-
 enum DropSprite {
   /// Everything that affects a drop sprite's pixels.
   struct Spec: Hashable {
@@ -116,7 +59,8 @@ enum DropSprite {
     context.rotate(by: RainGeometry.radians(spec.angleDegrees))
 
     let size = spec.size
-    let rect = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+    let rect = CGRect(
+      x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
     if spec.outlined {
       let rim = rect.insetBy(dx: -outlineWidth, dy: -outlineWidth)
       fillTapered(context, rect: rim, gray: 0, alpha: 0.55, tail: spec.style.tailOpacity)
@@ -137,16 +81,20 @@ enum DropSprite {
     let diameter: CGFloat = 1.5
     let padding = outlined ? outlineWidth : 0
     let side = ceil(diameter + 2 * padding)
-    guard let context = makeContext(size: CGSize(width: side, height: side), scale: scale) else { return nil }
+    guard let context = makeContext(size: CGSize(width: side, height: side), scale: scale) else {
+      return nil
+    }
     let center = CGPoint(x: side / 2, y: side / 2)
     if outlined {
       let rim = diameter / 2 + outlineWidth
       context.setFillColor(CGColor(gray: 0, alpha: 0.55))
-      context.fillEllipse(in: CGRect(x: center.x - rim, y: center.y - rim, width: rim * 2, height: rim * 2))
+      context.fillEllipse(
+        in: CGRect(x: center.x - rim, y: center.y - rim, width: rim * 2, height: rim * 2))
     }
     context.setFillColor(CGColor(gray: 1, alpha: 1))
     context.fillEllipse(
-      in: CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter))
+      in: CGRect(
+        x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter))
     return context.makeImage()
   }
 
@@ -174,13 +122,19 @@ enum DropSprite {
 
   /// Fills a rounded rect with a vertical gradient: full `alpha` at the
   /// bottom (the end that leads as the drop falls), `alpha * tail` at the top.
-  private static func fillTapered(_ context: CGContext, rect: CGRect, gray: CGFloat, alpha: CGFloat, tail: CGFloat) {
+  private static func fillTapered(
+    _ context: CGContext, rect: CGRect, gray: CGFloat, alpha: CGFloat, tail: CGFloat
+  ) {
     let corner = rect.width / 2
     context.saveGState()
-    context.addPath(CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil))
+    context.addPath(
+      CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil))
     context.clip()
-    let colors = [CGColor(gray: gray, alpha: alpha), CGColor(gray: gray, alpha: alpha * tail)] as CFArray
-    if let gradient = CGGradient(colorsSpace: context.colorSpace, colors: colors, locations: [0, 1]) {
+    let colors =
+      [CGColor(gray: gray, alpha: alpha), CGColor(gray: gray, alpha: alpha * tail)] as CFArray
+    if let gradient = CGGradient(
+      colorsSpace: context.colorSpace, colors: colors, locations: [0, 1])
+    {
       context.drawLinearGradient(
         gradient,
         start: CGPoint(x: rect.midX, y: rect.minY),

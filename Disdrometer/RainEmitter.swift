@@ -3,7 +3,7 @@ import AppKit
 /// Foreground rain remains visible over maximized windows; surface rain hits their outlines.
 enum RainPlane {
   case foreground, surface
-  var share: CGFloat { self == .foreground ? 0.35 : 0.65 }
+  var share: CGFloat { self == .foreground ? 0.6 : 0.4 }
 }
 
 final class RainEmitter: CAEmitterLayer {
@@ -12,12 +12,13 @@ final class RainEmitter: CAEmitterLayer {
   private var renderedSprite: (spec: DropSprite.Spec, scale: CGFloat)?
   override init() {
     super.init()
-    emitterShape = .line
+    // A thin rectangle avoids the uneven coverage observed with line emitters on macOS 27.
+    emitterShape = .rectangle
     emitterCells = DepthLayer.all.enumerated().map { index, depth in
       let cell = CAEmitterCell()
       cell.name = Self.rainCellName(index)
       cell.scale = depth.scale
-      cell.scaleRange = depth.scale * 0.1
+      cell.scaleRange = depth.scale * 0.3
       return cell
     }
   }
@@ -50,9 +51,9 @@ final class RainEmitter: CAEmitterLayer {
         CGFloat(configuration.intensity) * line.width / 1000 * share * plane.share),
       "lifetime": Float(lifetime), "velocity": speed,
       "velocityRange": speed * RainGeometry.velocitySpread,
-      "emissionLongitude": RainGeometry.radians(angle),
+      "emissionLongitude": RainGeometry.emissionLongitude(angle: angle),
       "color": configuration.dropColor.nsColor.withAlphaComponent(alpha).cgColor,
-      "alphaSpeed": Float(-alpha * 0.6 / lifetime),
+      "alphaSpeed": Float(0),
     ]
     for (key, value) in values { setValue(value, forKeyPath: prefix + key) }
   }

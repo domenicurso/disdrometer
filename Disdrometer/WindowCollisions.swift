@@ -11,9 +11,9 @@ struct RainSurface: Equatable {
   var isVertical: Bool { face != .top }
   var splashDirection: CGFloat {
     switch face {
-    case .top: .pi
-    case .left: -.pi / 2
-    case .right: .pi / 2
+    case .top: .pi / 2
+    case .left: .pi
+    case .right: 0
     }
   }
 
@@ -56,7 +56,7 @@ enum WindowCollisions {
       let candidates = candidates(frame: frame, bounds: bounds, angle: angle)
       for surface in candidates {
         result += exposed(
-          surface, blockers: frames.enumerated().filter { $0.offset != index }.map(\.element),
+          surface, blockers: Array(frames.prefix(index)),
           bounds: bounds, angle: angle)
       }
     }

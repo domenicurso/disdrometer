@@ -72,9 +72,11 @@ RainView.swift         → Coordinates rain, window collisions, splashes and lig
 RainEmitter.swift      → Falling particles and live sprite updates
 WindowSurfaces.swift   → Onscreen window metadata
 WindowCollisions.swift → Exposed top/side surfaces and swept rain shadows
-SurfaceSplashes.swift  → Splash emitters on rain-fed window tops and the desktop bottom
+SurfaceSplashes.swift  → Clustered beads and fine spray on window tops, sides and the desktop bottom
 RainStyle.swift        → Drop styles, colours, blending, depth layers and the RainConfiguration snapshot
-DropSprite.swift       → Pure emitter geometry and procedural drop sprite rendering
+RainGeometry.swift     → Wind drift, particle directions and lifetimes
+DropSprite.swift       → Procedural drop sprite rendering
+RainConfiguration.swift → Visual defaults and slider ranges
 ```
 
 ## Settings
@@ -83,7 +85,7 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 
 | Parameter | Range | What it does |
 | --- | --- | --- |
-| **Intensity** | 20–400 drops/s | How heavily it's raining, per 1000 pt of screen width so every display looks equally dense |
+| **Intensity** | 20–1800 drops/s | How heavily it's raining, per 1000 pt of screen width so every display looks equally dense |
 | **Fall Speed** | 200–1600 pt/s | How fast the drops travel |
 | **Wind Angle** | -30° to 30° | How far the rain slants left or right |
 | **Opacity** | 10–100% | Visual transparency of the drops |

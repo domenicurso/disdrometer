@@ -17,7 +17,7 @@ struct SoundMix: Equatable {
   init(configuration: RainConfiguration, gustsEnabled: Bool, gustOffset: CGFloat) {
     let intensity = RainConfiguration.intensityRange
     let speed = RainConfiguration.fallSpeedRange
-    // Intensity spans a 20× range, so judge it on a log scale like the slider.
+    // Match the logarithmic intensity slider across light rain and downpours.
     let logIntensity: Double = log(intensity.clamp(configuration.intensity) / intensity.lowerBound)
     let logSpan: Double = log(intensity.upperBound / intensity.lowerBound)
     let heaviness = Float(logIntensity / logSpan)

@@ -153,49 +153,13 @@ struct DepthLayer: Equatable {
   /// Whether drops in this layer splash at the bottom edge.
   let splashes: Bool
 
-  static let far = DepthLayer(scale: 0.55, speedFactor: 0.55, alphaFactor: 0.45, share: 0.45, splashes: false)
-  static let middle = DepthLayer(scale: 0.8, speedFactor: 0.78, alphaFactor: 0.7, share: 0.33, splashes: true)
-  static let near = DepthLayer(scale: 1, speedFactor: 1, alphaFactor: 1, share: 0.22, splashes: true)
+  static let far = DepthLayer(
+    scale: 0.55, speedFactor: 0.55, alphaFactor: 0.45, share: 0.45, splashes: false)
+  static let middle = DepthLayer(
+    scale: 0.8, speedFactor: 0.78, alphaFactor: 0.7, share: 0.33, splashes: true)
+  static let near = DepthLayer(
+    scale: 1, speedFactor: 1, alphaFactor: 1, share: 0.22, splashes: true)
 
   /// Back to front. The emitter has one cell per entry.
   static let all: [DepthLayer] = [.far, .middle, .near]
-}
-
-/// Everything a RainView needs to render. The controller pushes a fresh
-/// snapshot whenever a setting changes; the view diffs it against the last one.
-struct RainConfiguration: Equatable {
-  /// Drops per second per 1000 pt of screen width, so density looks the
-  /// same on every display.
-  var intensity: Double
-  var fallSpeed: Double
-  var angleDegrees: Double
-  var opacity: Double
-  var dropStyle: DropStyle
-  var dropColor: DropColor
-  var blendMode: BlendMode
-  var depthEnabled: Bool
-  var splashesEnabled: Bool
-
-  static let `default` = RainConfiguration(
-    intensity: 150,
-    fallSpeed: 600,
-    angleDegrees: -15,
-    opacity: 0.4,
-    dropStyle: .crispDrops,
-    dropColor: .ice,
-    blendMode: .auto,
-    depthEnabled: true,
-    splashesEnabled: true
-  )
-
-  static let intensityRange: ClosedRange<Double> = 20...400
-  static let fallSpeedRange: ClosedRange<Double> = 200...1600
-  static let angleRange: ClosedRange<Double> = -30...30
-  static let opacityRange: ClosedRange<Double> = 0.1...1.0
-}
-
-extension ClosedRange {
-  func clamp(_ value: Bound) -> Bound {
-    Swift.min(Swift.max(value, lowerBound), upperBound)
-  }
 }

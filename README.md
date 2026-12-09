@@ -7,7 +7,7 @@ A lightweight macOS menu-bar app that adds a customizable rain overlay to your d
 * **Lives in the menu bar:** No Dock icon clutter. All controls are tucked away in the menu bar dropdown, and the icon shows at a glance whether it's raining, paused or off.
 * **Multi-display support:** Covers every connected monitor.
 * **Click-through overlays:** The rain windows ignore mouse events, so they never interfere with your actual work.
-* **Layered, natural-looking rain:** Three depth layers for parallax, tapered streaks that stretch with speed, splashes along the bottom edge, optional wind gusts and lightning.
+* **Layered, natural-looking rain:** Three depth layers for parallax, tapered streaks that stretch with speed, splashes on exposed window tops and along the bottom edge, optional wind gusts and lightning.
 * **Rain sounds:** Optional recorded rain, wind and thunder, mixed live to match what's on screen.
 * **Visible on any background:** An outlined drop style for light windows, picked automatically in Light Mode.
 * **Stays out of your screenshots:** Hidden from screenshots, recordings and screen sharing by default.
@@ -60,10 +60,16 @@ MenuBarView.swift      → The SwiftUI dropdown (sliders, pickers, toggles, Rese
 RainController.swift   → Owns settings, pause logic, launch-at-login and the rain windows
 SystemMonitor.swift    → Watches lock, display sleep, user switching, Low Power Mode, Reduce Motion
 EffectsScheduler.swift → Times wind gusts and lightning, shared across displays
-RainSound.swift        → Mixes the rain, wind and thunder recordings with AVAudioEngine
+RainSound.swift        → Playback, fades and thunder scheduling
+RainAudioGraph.swift   → AVAudioEngine connections and recording layers
+RainSoundBuffers.swift → Recording discovery and seamless loop decoding
+SoundMix.swift         → Rain, wind and thunder levels derived from the visual settings
 Sounds/                → The recordings (see below)
 RainWindow.swift       → The borderless, click-through NSWindow (one per display)
-RainView.swift         → The NSView hosting the rain/splash emitters and lightning layer
+RainView.swift         → Coordinates rain, window collisions, splashes and lightning
+RainEmitter.swift      → Falling particles and live sprite updates
+WindowSurfaces.swift   → Window geometry, exposed top edges and rain shadows
+SurfaceSplashes.swift  → Splash emitters on rain-fed window tops and the desktop bottom
 RainStyle.swift        → Drop styles, colours, blending, depth layers and the RainConfiguration snapshot
 DropSprite.swift       → Pure emitter geometry and procedural drop sprite rendering
 ```
@@ -86,7 +92,7 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 | Setting | What it does |
 | --- | --- |
 | **Depth Layers** | Adds smaller, slower, dimmer distant rain behind the main drops |
-| **Splashes** | Droplets bounce up where rain hits the bottom of the screen |
+| **Splashes** | Rain stops and splashes on exposed window tops, with wind-aware shelter beneath them; uncovered rain splashes at the bottom of the screen |
 | **Wind Gusts** | The wind angle sways gently over time |
 | **Lightning** | Occasional dim double-flicker. Off by default and always disabled while Reduce Motion is on |
 | **Blending** | Glow (best on dark backgrounds), Outlined (visible on light ones), or Auto (follows Light/Dark Mode) |

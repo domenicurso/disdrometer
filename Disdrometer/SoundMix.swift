@@ -36,7 +36,7 @@ struct SoundMix: Equatable {
     brightness = -5 + 8 * pace
     patter =
       configuration.splashesEnabled
-      ? min((0.3 + 0.5 * heaviness) * configuration.dropStyle.patterLevel, 1) : 0
+      ? min((0.04 + 0.08 * heaviness) * configuration.dropStyle.patterLevel, 0.16) : 0
     distant = configuration.depthEnabled ? 0.35 + 0.3 * heaviness : 0
 
     let maxAngle = CGFloat(RainConfiguration.angleRange.upperBound) + RainGeometry.gustAmplitude

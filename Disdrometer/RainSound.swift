@@ -20,10 +20,10 @@ final class RainSound {
   /// Keeps the layers from clipping when they're all loud at once.
   private static let headroom: Float = 0.7
   private let graph = RainAudioGraph()
-  private var lastThunder: URL?
+  private lazy var thunder = RainThunder(graph: graph)
+  private var muffleCutoff: Float = 18000
 
   private var timer: Timer?
-  private var thunderWork: DispatchWorkItem?
   private var configObserver: NSObjectProtocol?
   /// Levels currently applied, eased towards the target each tick so
   /// changes never click.
@@ -34,34 +34,9 @@ final class RainSound {
     if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
   }
 
-  /// Rolls thunder a little after a lightning flash. Farther strikes arrive
-  /// later and sound quieter and duller.
   func playThunder() {
-    guard isActive, graph.engine.isRunning, !graph.thunderURLs.isEmpty else { return }
-    let distance = Double.random(in: 0...1)
-    let candidates =
-      graph.thunderURLs.count > 1
-      ? graph.thunderURLs.filter { $0 != lastThunder } : graph.thunderURLs
-    guard let url = candidates.randomElement() else { return }
-    lastThunder = url
-
-    thunderWork?.cancel()
-    let work = DispatchWorkItem { [weak self] in
-      guard let self, isActive, graph.engine.isRunning,
-        let file = try? AVAudioFile(forReading: url)
-      else { return }
-      graph.thunder.stop()
-      if graph.thunder.outputFormat(forBus: 0) != file.processingFormat {
-        try? graph.engine.connectNode(
-          graph.thunder, to: graph.thunderBus, format: file.processingFormat)
-      }
-      graph.thunder.volume = Float(1 - 0.6 * distance)
-      graph.thunderEQ.bands[0].frequency = Float(8000 - 6500 * distance)
-      graph.thunder.scheduleFile(file, at: nil)
-      try? graph.thunder.playAudio()
-    }
-    thunderWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + 4 * distance, execute: work)
+    guard isActive, RainSoundPreferences.shared.thunderEnabled else { return }
+    thunder.play()
   }
 
   func stop() {
@@ -123,6 +98,10 @@ final class RainSound {
     current.brightness = glide(current.brightness, target.brightness)
     current.windCutoff = glide(current.windCutoff, target.windCutoff)
     apply(current)
+    let preferences = RainSoundPreferences.shared
+    muffleCutoff = glide(muffleCutoff, RainSoundPreferences.cutoff(muffle: preferences.muffle))
+    graph.muffleEQ.bands[0].frequency = muffleCutoff
+    thunder.update(active: isActive && preferences.thunderEnabled)
 
     if !isActive && fade == 0 { finish() }
   }
@@ -142,8 +121,7 @@ final class RainSound {
   private func finish() {
     timer?.invalidate()
     timer = nil
-    thunderWork?.cancel()
-    thunderWork = nil
+    thunder.update(active: false)
     fade = 0
     for (player, _) in graph.loops { player.stop() }
     graph.thunder.stop()

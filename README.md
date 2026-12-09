@@ -60,7 +60,9 @@ MenuBarView.swift      → The SwiftUI dropdown (sliders, pickers, toggles, Rese
 RainController.swift   → Owns settings, pause logic, launch-at-login and the rain windows
 SystemMonitor.swift    → Watches lock, display sleep, user switching, Low Power Mode, Reduce Motion
 EffectsScheduler.swift → Times wind gusts and lightning, shared across displays
-RainSound.swift        → Playback, fades and thunder scheduling
+RainSound.swift        → Playback and fades
+RainThunder.swift      → Independent thunder timing and playback
+RainSoundPreferences.swift → Persisted muffle and thunder controls
 RainAudioGraph.swift   → AVAudioEngine connections and recording layers
 RainSoundBuffers.swift → Recording discovery and seamless loop decoding
 SoundMix.swift         → Rain, wind and thunder levels derived from the visual settings
@@ -102,8 +104,10 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 
 | Setting | What it does |
 | --- | --- |
-| **Rain & Wind Sounds** | Off by default. Intensity crossfades light, medium and heavy rain; faster rain sounds crisper; wind follows the angle and gusts; Splashes add close-up drops, Depth Layers a distant wash, and each lightning flash brings thunder from a random distance |
+| **Rain & Wind Sounds** | Off by default. Intensity crossfades light, medium and heavy rain; faster rain sounds crisper; wind follows the angle and gusts; Splashes add close-up drops, Depth Layers a distant wash, and independent thunder rolls at intervals when Thunder is enabled |
 | **Volume** | 0–100% |
+| **Muffle** | 0–100%; progressively softens high frequencies across rain, wind and thunder |
+| **Thunder** | Independent rolls every 12–30 seconds; also follows lightning when enabled |
 
 **Options**
 

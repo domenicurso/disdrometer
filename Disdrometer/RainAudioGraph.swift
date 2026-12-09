@@ -15,6 +15,8 @@ final class RainAudioGraph {
   private let rainBus = AVAudioMixerNode()
   /// Lets each thunder clip connect in its own format while running.
   let thunderBus = AVAudioMixerNode()
+  let muffleEQ = AVAudioUnitEQ(numberOfBands: 1)
+  private let ambienceBus = AVAudioMixerNode()
   let rainEQ = AVAudioUnitEQ(numberOfBands: 1)
   private let distantEQ = AVAudioUnitEQ(numberOfBands: 1)
   let windEQ = AVAudioUnitEQ(numberOfBands: 1)
@@ -36,6 +38,9 @@ final class RainAudioGraph {
   }
 
   private func configureFilters() {
+    muffleEQ.bands[0].filterType = .lowPass
+    muffleEQ.bands[0].frequency = 18000
+    muffleEQ.bands[0].bypass = false
     let shelf = rainEQ.bands[0]
     shelf.filterType = .highShelf
     shelf.frequency = 4000
@@ -54,18 +59,20 @@ final class RainAudioGraph {
   private func connectGraph() throws {
     let nodes: [AVAudioNode] = [
       light, medium, heavy, patter, distant, wind, thunder, distantBus, windBus, rainBus,
-      thunderBus, rainEQ, distantEQ, windEQ, thunderEQ,
+      thunderBus, ambienceBus, muffleEQ, rainEQ, distantEQ, windEQ, thunderEQ,
     ]
     for node in nodes where node.engine == nil {
       engine.attach(node)
     }
 
-    let mixer = engine.mainMixerNode
+    let mixer = ambienceBus
     let output = engine.outputNode.inputFormat(forBus: 0)
     guard let format = AVAudioFormat(standardFormatWithSampleRate: output.sampleRate, channels: 2)
     else {
       throw CocoaError(.coderInvalidValue)
     }
+    try engine.connectNode(ambienceBus, to: muffleEQ, format: format)
+    try engine.connectNode(muffleEQ, to: engine.mainMixerNode, format: format)
     try engine.connectNode(rainBus, to: rainEQ, format: format)
     try engine.connectNode(rainEQ, to: mixer, format: format)
     try engine.connectNode(distantEQ, to: mixer, format: format)

@@ -1,46 +1,58 @@
 import AppKit
 
-/// Short child emissions produce localized impacts instead of a uniform fountain.
+/// Each emitter uses surface-local coordinates, so live droplets move with their window.
 final class SurfaceSplashes: CALayer {
-  private var emitters: [CAEmitterLayer] = []
+  private var emitters: [RainSurface.Identity: CAEmitterLayer] = [:]
 
   override init() { super.init() }
   override init(layer: Any) { super.init(layer: layer) }
   required init?(coder: NSCoder) { super.init(coder: coder) }
 
   func update(
-    surfaces: [RainSurface], configuration: RainConfiguration,
-    appearance: (outlined: Bool, scale: CGFloat, angle: CGFloat)
+    surfaces: [RainSurface], configuration: SplashConfiguration,
+    appearance: SplashAppearance
   ) {
-    while emitters.count > surfaces.count { emitters.removeLast().removeFromSuperlayer() }
-    while emitters.count < surfaces.count {
-      let emitter = CAEmitterLayer()
-      let impact = CAEmitterCell()
-      impact.name = "impact"
-      impact.lifetime = 0.65
-      impact.emitterCells = [
-        droplets(name: "beads", fine: false), droplets(name: "mist", fine: true),
-      ]
-      emitter.emitterCells = [impact]
-      emitters.append(emitter)
-      addSublayer(emitter)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    defer { CATransaction.commit() }
+    let selected = surfaces.filter { configuration.includes($0, bounds: bounds) }
+    let wanted = Set(selected.map(\.identity))
+    for (identity, emitter) in emitters where !wanted.contains(identity) {
+      emitter.removeFromSuperlayer()
+      emitters[identity] = nil
     }
-    for (emitter, surface) in zip(emitters, surfaces) {
+    for surface in selected {
+      let emitter = emitters[surface.identity] ?? makeEmitter()
+      if emitters[surface.identity] == nil {
+        emitters[surface.identity] = emitter
+        addSublayer(emitter)
+      }
       configure(emitter, surface: surface, configuration: configuration, appearance: appearance)
     }
+  }
+
+  private func makeEmitter() -> CAEmitterLayer {
+    let emitter = CAEmitterLayer()
+    let impact = CAEmitterCell()
+    impact.name = "impact"
+    impact.lifetime = 0.65
+    impact.emitterCells = [
+      droplets(name: "beads", fine: false), droplets(name: "mist", fine: true),
+    ]
+    emitter.emitterCells = [impact]
+    emitter.emitterShape = .rectangle
+    return emitter
   }
 
   private func droplets(name: String, fine: Bool) -> CAEmitterCell {
     let cell = CAEmitterCell()
     cell.name = name
-    cell.beginTime = 0
     cell.duration = 0.025
     cell.birthRate = fine ? 100 : 140
     cell.lifetime = fine ? 0.22 : 0.4
     cell.lifetimeRange = 0.1
     cell.emissionRange = fine ? .pi : .pi / 1.8
     cell.yAcceleration = -650
-    cell.scale = fine ? 0.55 : 1.15
     cell.scaleRange = fine ? 0.2 : 0.45
     cell.scaleSpeed = -0.4
     return cell
@@ -48,39 +60,29 @@ final class SurfaceSplashes: CALayer {
 
   private func configure(
     _ emitter: CAEmitterLayer, surface: RainSurface,
-    configuration: RainConfiguration,
-    appearance: (outlined: Bool, scale: CGFloat, angle: CGFloat)
+    configuration: SplashConfiguration, appearance: SplashAppearance
   ) {
-    let bounds = superlayer?.bounds ?? .zero
-    let center = surface.center
-    let direction: CGFloat =
-      surface.face == .left && center.x <= bounds.minX + 2
-      ? 0
-      : surface.face == .right && center.x >= bounds.maxX - 2 ? .pi : surface.splashDirection
-    emitter.emitterPosition = CGPoint(
-      x: min(max(center.x, bounds.minX + 2), bounds.maxX - 2),
-      y: min(center.y, bounds.maxY - 3))
-    emitter.emitterShape = surface.isVertical ? .rectangle : .line
+    emitter.position = surface.center
+    emitter.emitterPosition = .zero
     emitter.emitterSize =
       surface.isVertical
       ? CGSize(width: 1, height: surface.length)
       : CGSize(width: surface.length, height: 1)
     emitter.renderMode = appearance.outlined ? .unordered : .additive
-    let rate =
-      CGFloat(configuration.intensity) * surface.rainFedWidth(angle: appearance.angle) / 1000
-      * RainPlane.surface.share
     emitter.setValue(
-      Float(configuration.splashesEnabled ? rate : 0), forKeyPath: "emitterCells.impact.birthRate")
+      configuration.impactRate(on: surface, angle: appearance.angle),
+      forKeyPath: "emitterCells.impact.birthRate")
     for name in ["beads", "mist"] {
+      let fine = name == "mist"
       let values: [String: Any] = [
         "contents": DropSprite.splashImage(outlined: appearance.outlined, scale: appearance.scale)
           as Any,
-        "contentsScale": appearance.scale, "emissionLongitude": direction,
-        "velocity": (name == "beads" ? 75 : 35) + configuration.fallSpeed * 0.035,
-        "velocityRange": 45,
-        "color": configuration.dropColor.nsColor.withAlphaComponent(
-          configuration.opacity * (name == "beads" ? 0.95 : 0.45)
-        ).cgColor,
+        "contentsScale": appearance.scale, "emissionLongitude": surface.splashDirection,
+        "velocity": configuration.height * (fine ? 0.55 : 1),
+        "velocityRange": configuration.height * 0.35,
+        "scale": configuration.size * (fine ? 0.55 : 1.15),
+        "color": appearance.tint.withAlphaComponent(configuration.opacity * (fine ? 0.45 : 0.95))
+          .cgColor,
         "alphaSpeed": Float(-configuration.opacity * 2),
       ]
       for (key, value) in values {

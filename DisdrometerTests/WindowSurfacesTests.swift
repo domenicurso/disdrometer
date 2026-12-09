@@ -11,7 +11,10 @@ struct WindowSurfacesTests {
   func sideCollision() {
     let window = CGRect(x: 300, y: 200, width: 300, height: 300)
     for angle: CGFloat in [-30, 30] {
-      let surfaces = WindowCollisions.surfaces(frames: [window], bounds: bounds, angle: angle)
+      let surfaces = WindowCollisions.surfaces(
+        windows: [window].enumerated().map {
+          RainWindowFrame(id: UInt32($0.offset + 1), frame: $0.element)
+        }, bounds: bounds, angle: angle)
       let sides = surfaces.filter(\.isVertical)
       #expect(sides.count == 1)
       #expect(sides.first?.face == (angle > 0 ? .left : .right))
@@ -27,7 +30,10 @@ struct WindowSurfacesTests {
       CGRect(x: 200, y: 400, width: 300, height: 200),
       CGRect(x: 100, y: 100, width: 600, height: 200),
     ]
-    let surfaces = WindowCollisions.surfaces(frames: frames, bounds: bounds, angle: 0)
+    let surfaces = WindowCollisions.surfaces(
+      windows: frames.enumerated().map {
+        RainWindowFrame(id: UInt32($0.offset + 1), frame: $0.element)
+      }, bounds: bounds, angle: 0)
     let lower = surfaces.filter { $0.center.y == 300 }
     #expect(lower.count == 2)
     #expect(lower.map(\.length) == [100, 200])
@@ -38,7 +44,10 @@ struct WindowSurfacesTests {
   @Test("Windows touching display edges still have visible collision surfaces")
   func maximizedWindow() {
     for frame in [bounds, CGRect(x: 0, y: 0, width: 1000, height: 770)] {
-      let surfaces = WindowCollisions.surfaces(frames: [frame], bounds: bounds, angle: 20)
+      let surfaces = WindowCollisions.surfaces(
+        windows: [frame].enumerated().map {
+          RainWindowFrame(id: UInt32($0.offset + 1), frame: $0.element)
+        }, bounds: bounds, angle: 20)
       #expect(surfaces.contains { $0.face == .top && $0.length == 1000 })
       #expect(surfaces.contains { $0.face == .left && $0.length == frame.height })
     }
@@ -50,7 +59,10 @@ struct WindowSurfacesTests {
       CGRect(x: 100, y: 200, width: 300, height: 300),
       CGRect(x: 300, y: 100, width: 300, height: 200),
     ]
-    let surfaces = WindowCollisions.surfaces(frames: frames, bounds: bounds, angle: 30)
+    let surfaces = WindowCollisions.surfaces(
+      windows: frames.enumerated().map {
+        RainWindowFrame(id: UInt32($0.offset + 1), frame: $0.element)
+      }, bounds: bounds, angle: 30)
     #expect(!surfaces.contains { $0.face == .left && $0.center.x == 300 })
     let rain = WindowCollisions.rainPath(frames: frames, bounds: bounds, angle: 0)
     #expect(!rain.contains(CGPoint(x: 300, y: 50)))

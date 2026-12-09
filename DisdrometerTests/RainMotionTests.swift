@@ -35,7 +35,10 @@ struct RainMotionTests {
   func backgroundWindow() {
     let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
     let floating = CGRect(x: 200, y: 200, width: 400, height: 300)
-    let surfaces = WindowCollisions.surfaces(frames: [floating, bounds], bounds: bounds, angle: 20)
+    let surfaces = WindowCollisions.surfaces(
+      windows: [floating, bounds].enumerated().map {
+        RainWindowFrame(id: UInt32($0.offset + 1), frame: $0.element)
+      }, bounds: bounds, angle: 20)
     #expect(surfaces.contains { $0.face == .top && $0.center.y == 500 && $0.length == 400 })
     #expect(surfaces.contains { $0.face == .left && $0.center.x == 200 })
   }

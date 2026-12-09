@@ -1,7 +1,19 @@
 import AppKit
 
 struct RainSurface: Equatable {
-  enum Face { case top, left, right }
+  enum Face: Hashable { case top, left, right }
+  enum Owner: Hashable {
+    case window(CGWindowID)
+    case desktop
+  }
+  struct Identity: Hashable {
+    let owner: Owner
+    let face: Face
+    let fragment: Int
+  }
+  var owner: Owner = .desktop
+  var fragment = 0
+  var identity: Identity { Identity(owner: owner, face: face, fragment: fragment) }
   let start: CGPoint
   let end: CGPoint
   let face: Face
@@ -50,14 +62,22 @@ enum WindowCollisions {
     return rain
   }
 
-  static func surfaces(frames: [CGRect], bounds: CGRect, angle: CGFloat) -> [RainSurface] {
+  static func surfaces(windows: [RainWindowFrame], bounds: CGRect, angle: CGFloat) -> [RainSurface]
+  {
+    let frames = windows.map(\.frame)
     var result: [RainSurface] = []
     for (index, frame) in frames.enumerated() {
       let candidates = candidates(frame: frame, bounds: bounds, angle: angle)
       for surface in candidates {
-        result += exposed(
+        let fragments = exposed(
           surface, blockers: Array(frames.prefix(index)),
           bounds: bounds, angle: angle)
+        result += fragments.enumerated().map { fragment, exposed in
+          var surface = exposed
+          surface.owner = .window(windows[index].id)
+          surface.fragment = fragment
+          return surface
+        }
       }
     }
     let floor = RainSurface(

@@ -1,9 +1,10 @@
 import AppKit
 
-/// GPU particles stop at window tops using a mask; splash emitters mark the exposed edges.
+/// Surface rain collides with window outlines while foreground rain keeps large windows rainy.
 final class RainView: NSView {
   private let rainContainer = CALayer()
   private let rainEmitter = RainEmitter()
+  private let foregroundRain = RainEmitter()
   private let splashes = SurfaceSplashes()
   private let flashLayer = CALayer()
   private let collisionMask = CAShapeLayer()
@@ -39,6 +40,8 @@ final class RainView: NSView {
     layer.addSublayer(rainContainer)
     rainContainer.addSublayer(rainEmitter)
     rainContainer.addSublayer(splashes)
+    foregroundRain.plane = .foreground
+    rainContainer.addSublayer(foregroundRain)
     layer.addSublayer(flashLayer)
     rainEmitter.mask = collisionMask
   }
@@ -101,21 +104,22 @@ final class RainView: NSView {
     defer { CATransaction.commit() }
     rainContainer.frame = bounds
     rainEmitter.frame = bounds
+    foregroundRain.frame = bounds
     flashLayer.frame = bounds
     collisionMask.frame = bounds
     let angle = CGFloat(configuration.angleDegrees) + gustOffsetDegrees
     let appearance = (outlined: isOutlined, scale: window?.backingScaleFactor ?? 2)
     rainEmitter.update(configuration: configuration, angle: angle, appearance: appearance)
     updateMask(angle: angle)
-    // Treat the desktop bottom as the rearmost surface, so sheltered portions stay dry.
-    let floor = CGRect(x: bounds.minX, y: bounds.minY - 1, width: bounds.width, height: 1)
-    let edges = WindowSurfaces.landingEdges(
-      frames: windowFrames + [floor],
-      bounds: bounds.insetBy(dx: 0, dy: -1), angle: angle)
-    splashes.update(edges: edges, configuration: configuration, appearance: appearance)
+    foregroundRain.update(configuration: configuration, angle: angle, appearance: appearance)
+    let surfaces = WindowCollisions.surfaces(frames: windowFrames, bounds: bounds, angle: angle)
+    splashes.update(
+      surfaces: surfaces, configuration: configuration,
+      appearance: (outlined: appearance.outlined, scale: appearance.scale, angle: angle))
   }
 
   private func updateMask(angle: CGFloat) {
-    collisionMask.path = WindowSurfaces.rainPath(frames: windowFrames, bounds: bounds, angle: angle)
+    collisionMask.path = WindowCollisions.rainPath(
+      frames: windowFrames, bounds: bounds, angle: angle)
   }
 }

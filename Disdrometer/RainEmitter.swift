@@ -1,6 +1,13 @@
 import AppKit
 
+/// Foreground rain remains visible over maximized windows; surface rain hits their outlines.
+enum RainPlane {
+  case foreground, surface
+  var share: CGFloat { self == .foreground ? 0.35 : 0.65 }
+}
+
 final class RainEmitter: CAEmitterLayer {
+  var plane: RainPlane = .surface
   private static func rainCellName(_ index: Int) -> String { "rain\(index)" }
   private var renderedSprite: (spec: DropSprite.Spec, scale: CGFloat)?
   override init() {
@@ -39,7 +46,8 @@ final class RainEmitter: CAEmitterLayer {
     let line = RainGeometry.emitterLine(in: bounds, angleDegrees: angle)
     let prefix = "emitterCells.\(Self.rainCellName(index))."
     let values: [String: Any] = [
-      "birthRate": Float(CGFloat(configuration.intensity) * line.width / 1000 * share),
+      "birthRate": Float(
+        CGFloat(configuration.intensity) * line.width / 1000 * share * plane.share),
       "lifetime": Float(lifetime), "velocity": speed,
       "velocityRange": speed * RainGeometry.velocitySpread,
       "emissionLongitude": RainGeometry.radians(angle),

@@ -7,66 +7,61 @@ import Testing
 struct WindowSurfacesTests {
   let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
 
+  @Test("Rain hits the windward side and cannot enter a window")
+  func sideCollision() {
+    let window = CGRect(x: 300, y: 200, width: 300, height: 300)
+    for angle: CGFloat in [-30, 30] {
+      let surfaces = WindowCollisions.surfaces(frames: [window], bounds: bounds, angle: angle)
+      let sides = surfaces.filter(\.isVertical)
+      #expect(sides.count == 1)
+      #expect(sides.first?.face == (angle > 0 ? .left : .right))
+      let rain = WindowCollisions.rainPath(frames: [window], bounds: bounds, angle: angle)
+      #expect(!rain.contains(CGPoint(x: angle > 0 ? 310 : 590, y: 250)))
+      #expect(rain.contains(CGPoint(x: angle > 0 ? 290 : 610, y: 250)))
+    }
+  }
+
   @Test("A higher window shelters lower tops and the desktop")
   func stackedWindows() {
-    let top = CGRect(x: 200, y: 400, width: 300, height: 200)
-    let lower = CGRect(x: 100, y: 100, width: 600, height: 200)
-    let floor = CGRect(x: 0, y: -1, width: 1000, height: 1)
-    let edges = WindowSurfaces.landingEdges(
-      frames: [top, lower, floor],
-      bounds: bounds.insetBy(dx: 0, dy: -1), angle: 0)
-    #expect(
-      edges == [
-        CGRect(x: 200, y: 600, width: 300, height: 1),
-        CGRect(x: 100, y: 300, width: 100, height: 1),
-        CGRect(x: 500, y: 300, width: 200, height: 1),
-        CGRect(x: 0, y: 0, width: 100, height: 1),
-        CGRect(x: 700, y: 0, width: 300, height: 1),
-      ])
-  }
-
-  @Test("Wind shifts the rain shadow to the landing height")
-  func windShadow() {
-    let top = CGRect(x: 200, y: 500, width: 100, height: 100)
-    let bottom = CGRect(x: 0, y: 0, width: 1000, height: 100)
-    let edges = WindowSurfaces.landingEdges(frames: [top, bottom], bounds: bounds, angle: 45)
-    let lower = edges.filter { $0.minY == 100 }
+    let frames = [
+      CGRect(x: 200, y: 400, width: 300, height: 200),
+      CGRect(x: 100, y: 100, width: 600, height: 200),
+    ]
+    let surfaces = WindowCollisions.surfaces(frames: frames, bounds: bounds, angle: 0)
+    let lower = surfaces.filter { $0.center.y == 300 }
     #expect(lower.count == 2)
-    #expect(abs(lower[0].maxX - 700) < 0.001)
-    #expect(abs(lower[1].minX - 800) < 0.001)
-    let shadow = WindowSurfaces.shadow(below: top, bottom: 0, angle: 45)
-    #expect(shadow.contains(CGPoint(x: 750, y: 100)))
-    #expect(!shadow.contains(CGPoint(x: 250, y: 100)))
+    #expect(lower.map(\.length) == [100, 200])
+    #expect(surfaces.filter { $0.center.y == 1 }.map(\.length) == [100, 300])
+    #expect(surfaces.allSatisfy { !$0.isVertical })
   }
 
-  @Test("Edges are clipped to each display; offscreen tops cannot splash")
-  func clippedWindows() {
-    let frames = [
-      CGRect(x: -100, y: 200, width: 300, height: 200),
-      CGRect(x: 500, y: 700, width: 200, height: 200),
-    ]
-    let edges = WindowSurfaces.landingEdges(frames: frames, bounds: bounds, angle: 0)
-    #expect(edges == [CGRect(x: 0, y: 400, width: 200, height: 1)])
+  @Test("Windows touching display edges still have visible collision surfaces")
+  func maximizedWindow() {
+    for frame in [bounds, CGRect(x: 0, y: 0, width: 1000, height: 770)] {
+      let surfaces = WindowCollisions.surfaces(frames: [frame], bounds: bounds, angle: 20)
+      #expect(surfaces.contains { $0.face == .top && $0.length == 1000 })
+      #expect(surfaces.contains { $0.face == .left && $0.length == frame.height })
+    }
   }
 
-  @Test("Touching windows do not leave a rain gap")
-  func adjacentWindows() {
+  @Test("Overlapping shadows remain dry and exposed sides are clipped")
+  func occludedSide() {
     let frames = [
-      CGRect(x: 0, y: 200, width: 500, height: 200),
-      CGRect(x: 500, y: 200, width: 500, height: 200),
+      CGRect(x: 100, y: 200, width: 300, height: 300),
+      CGRect(x: 300, y: 100, width: 300, height: 200),
     ]
-    #expect(WindowSurfaces.landingEdges(frames: frames, bounds: bounds, angle: 0).count == 2)
+    let surfaces = WindowCollisions.surfaces(frames: frames, bounds: bounds, angle: 30)
+    #expect(!surfaces.contains { $0.face == .left && $0.center.x == 300 })
+    let rain = WindowCollisions.rainPath(frames: frames, bounds: bounds, angle: 0)
+    #expect(!rain.contains(CGPoint(x: 300, y: 50)))
+    #expect(rain.contains(CGPoint(x: 700, y: 100)))
   }
-  @Test("Overlapping rain shadows stay dry without holes")
-  func maskedRain() {
-    let frames = [
-      CGRect(x: 100, y: 200, width: 300, height: 200),
-      CGRect(x: 250, y: 100, width: 300, height: 200),
-    ]
-    let path = WindowSurfaces.rainPath(frames: frames, bounds: bounds, angle: 0)
-    #expect(path.contains(CGPoint(x: 200, y: 500)))
-    #expect(!path.contains(CGPoint(x: 300, y: 50)))
-    #expect(!path.contains(CGPoint(x: 150, y: 100)))
-    #expect(path.contains(CGPoint(x: 700, y: 100)))
+
+  @Test("Side splash rate follows wind strength")
+  func sideRate() {
+    let side = RainSurface(start: .zero, end: CGPoint(x: 0, y: 500), face: .left)
+    #expect(side.rainFedWidth(angle: 0) == 0)
+    #expect(side.rainFedWidth(angle: 30) > side.rainFedWidth(angle: 10))
+    #expect(side.rainFedWidth(angle: 30) == side.rainFedWidth(angle: -30))
   }
 }

@@ -8,10 +8,11 @@ final class SurfaceSplashes: CALayer {
   required init?(coder: NSCoder) { super.init(coder: coder) }
 
   func update(
-    edges: [CGRect], configuration: RainConfiguration, appearance: (outlined: Bool, scale: CGFloat)
+    surfaces: [RainSurface], configuration: RainConfiguration,
+    appearance: (outlined: Bool, scale: CGFloat, angle: CGFloat)
   ) {
-    while emitters.count > edges.count { emitters.removeLast().removeFromSuperlayer() }
-    while emitters.count < edges.count {
+    while emitters.count > surfaces.count { emitters.removeLast().removeFromSuperlayer() }
+    while emitters.count < surfaces.count {
       let emitter = CAEmitterLayer()
       let cell = CAEmitterCell()
       cell.name = "splash"
@@ -26,27 +27,39 @@ final class SurfaceSplashes: CALayer {
       emitters.append(emitter)
       addSublayer(emitter)
     }
-    for (emitter, edge) in zip(emitters, edges) {
-      configure(emitter, edge: edge, configuration: configuration, appearance: appearance)
+    for (emitter, surface) in zip(emitters, surfaces) {
+      configure(emitter, surface: surface, configuration: configuration, appearance: appearance)
     }
   }
 
   private func configure(
-    _ emitter: CAEmitterLayer, edge: CGRect, configuration: RainConfiguration,
-    appearance: (outlined: Bool, scale: CGFloat)
+    _ emitter: CAEmitterLayer, surface: RainSurface, configuration: RainConfiguration,
+    appearance: (outlined: Bool, scale: CGFloat, angle: CGFloat)
   ) {
-    emitter.emitterPosition = CGPoint(x: edge.midX, y: edge.minY + 1)
-    emitter.emitterSize = CGSize(width: edge.width, height: 1)
+    let bounds = superlayer?.bounds ?? .zero
+    let center = surface.center
+    let direction: CGFloat =
+      surface.face == .left && center.x <= bounds.minX + 2
+      ? .pi / 2
+      : surface.face == .right && center.x >= bounds.maxX - 2 ? -.pi / 2 : surface.splashDirection
+    emitter.emitterPosition = CGPoint(
+      x: min(max(center.x, bounds.minX + 2), bounds.maxX - 2), y: min(center.y, bounds.maxY - 2))
+    emitter.emitterShape = surface.isVertical ? .rectangle : .line
+    emitter.emitterSize =
+      surface.isVertical
+      ? CGSize(width: 1, height: surface.length) : CGSize(width: surface.length, height: 1)
     emitter.renderMode = appearance.outlined ? .unordered : .additive
     let share =
       configuration.depthEnabled ? DepthLayer.all.filter(\.splashes).reduce(0) { $0 + $1.share } : 1
     let rate =
       configuration.splashesEnabled
-      ? CGFloat(configuration.intensity) * edge.width / 1000 * share * 2 : 0
+      ? CGFloat(configuration.intensity) * surface.rainFedWidth(angle: appearance.angle) / 1000
+        * share * RainPlane.surface.share * 2 : 0
     let values: [String: Any] = [
       "contents": DropSprite.splashImage(outlined: appearance.outlined, scale: appearance.scale)
         as Any,
       "contentsScale": appearance.scale, "birthRate": Float(rate),
+      "emissionLongitude": direction,
       "velocity": 60 + configuration.fallSpeed * 0.05, "velocityRange": 40,
       "color": configuration.dropColor.nsColor.withAlphaComponent(configuration.opacity * 0.8)
         .cgColor,

@@ -68,7 +68,8 @@ Sounds/                → The recordings (see below)
 RainWindow.swift       → The borderless, click-through NSWindow (one per display)
 RainView.swift         → Coordinates rain, window collisions, splashes and lightning
 RainEmitter.swift      → Falling particles and live sprite updates
-WindowSurfaces.swift   → Window geometry, exposed top edges and rain shadows
+WindowSurfaces.swift   → Onscreen window metadata
+WindowCollisions.swift → Exposed top/side surfaces and swept rain shadows
 SurfaceSplashes.swift  → Splash emitters on rain-fed window tops and the desktop bottom
 RainStyle.swift        → Drop styles, colours, blending, depth layers and the RainConfiguration snapshot
 DropSprite.swift       → Pure emitter geometry and procedural drop sprite rendering
@@ -92,7 +93,7 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 | Setting | What it does |
 | --- | --- |
 | **Depth Layers** | Adds smaller, slower, dimmer distant rain behind the main drops |
-| **Splashes** | Rain stops and splashes on exposed window tops, with wind-aware shelter beneath them; uncovered rain splashes at the bottom of the screen |
+| **Splashes** | Surface rain hits exposed window tops and windward sides; foreground rain stays visible over maximized apps. Uncovered rain splashes at the desktop bottom |
 | **Wind Gusts** | The wind angle sways gently over time |
 | **Lightning** | Occasional dim double-flicker. Off by default and always disabled while Reduce Motion is on |
 | **Blending** | Glow (best on dark backgrounds), Outlined (visible on light ones), or Auto (follows Light/Dark Mode) |

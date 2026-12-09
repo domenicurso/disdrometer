@@ -55,7 +55,8 @@ xcodebuild test -scheme Disdrometer -destination 'platform=macOS'
 The project uses a lightweight MVVM approach, mixing SwiftUI for the menu-bar interface with Core Animation for the actual rain rendering.
 
 ```text
-DisdrometerApp.swift   → Entry point, app delegate and menu bar icon
+DisdrometerApp.swift   → Entry point and app delegate
+StatusMenu.swift       → Native status icon, anchored popover and content sizing
 MenuBarView.swift      → The SwiftUI dropdown (sliders, pickers, toggles, Reset/About/Quit)
 RainController.swift   → Owns settings, pause logic, launch-at-login and the rain windows
 SystemMonitor.swift    → Watches lock, display sleep, user switching, Low Power Mode, Reduce Motion

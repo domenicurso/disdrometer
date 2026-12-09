@@ -16,16 +16,6 @@ extension Font {
   static let controlLabel = Font.system(size: 11, weight: .semibold)
 }
 
-/// Menu bar icon that reflects whether it's raining, paused or off.
-struct MenuBarIcon: View {
-  @ObservedObject var controller: RainController
-
-  var body: some View {
-    Image(systemName: controller.menuBarSymbol)
-      .accessibilityLabel(Text("Disdrometer"))
-  }
-}
-
 struct MenuBarView: View {
   @ObservedObject var controller: RainController
   @AppStorage("menu.effectsExpanded") private var effectsExpanded = false

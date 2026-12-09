@@ -42,9 +42,22 @@ struct MenuSectionAnimationTests {
     }
   }
 
+  @Test("Saved expansion is reflected in the first layout without a collapsed startup frame")
+  func initialExpansion() throws {
+    var heights: [CGFloat] = []
+    for expanded in [false, true] {
+      let renderer = ImageRenderer(
+        content: MenuSection(title: "Effects", isExpanded: .constant(expanded)) {
+          Color.blue.frame(height: 120)
+        }.frame(width: 256))
+      heights.append(try #require(renderer.nsImage?.size.height))
+    }
+    #expect(abs((heights[1] - heights[0]) - 126) < 1)
+  }
+
   @Test("The scroll viewport shrinks to content and caps tall content")
   @MainActor
-  func viewportHeight() async {
+  func viewportHeight() async throws {
     for contentHeight in [240.0, 1_200.0] {
       let hosting = NSHostingView(
         rootView: MenuViewport { Color.clear.frame(height: contentHeight) })
@@ -53,7 +66,7 @@ struct MenuSectionAnimationTests {
         styleMask: [.borderless], backing: .buffered, defer: false)
       window.contentView = hosting
       hosting.layoutSubtreeIfNeeded()
-      try? await Task.sleep(for: .milliseconds(100))
+      try await Task.sleep(for: .milliseconds(100))
       hosting.layoutSubtreeIfNeeded()
       let cap = min(780, max(300, (NSScreen.main?.visibleFrame.height ?? 800) - 80))
       #expect(abs(hosting.fittingSize.height - min(contentHeight, cap)) < 1)

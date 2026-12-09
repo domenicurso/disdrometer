@@ -16,19 +16,13 @@ struct DisdrometerApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
   var body: some Scene {
-    // MenuBarExtra gives us the little menu bar icon + dropdown for free.
-    // This is the only "visible" UI surface in the whole app.
-    MenuBarExtra {
-      MenuBarView(controller: appDelegate.rainController)
-    } label: {
-      MenuBarIcon(controller: appDelegate.rainController)
-    }
-    .menuBarExtraStyle(.window)
+    Settings { EmptyView() }
   }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let rainController = RainController()
+  private var statusMenu: StatusMenu?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Belt-and-suspenders in case Info.plist LSUIElement isn't set yet
@@ -37,7 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Shows rain only if it was left on, and watches for screen and
     // system changes from here on.
+    statusMenu = StatusMenu(controller: rainController)
     rainController.start()
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
+  {
+    statusMenu?.show()
+    return true
   }
 
   func applicationWillTerminate(_ notification: Notification) {

@@ -6,7 +6,6 @@ struct MenuEffectsSection: View {
     VStack(alignment: .leading, spacing: 8) {
       ToggleRow("Depth Layers", isOn: $controller.depthEnabled)
         .help(Text("Distant drops fall smaller, slower and dimmer"))
-      ToggleRow("Splashes", isOn: $controller.splashesEnabled)
       ToggleRow("Wind Gusts", isOn: $controller.gustsEnabled)
       ToggleRow("Lightning", isOn: $controller.lightningEnabled)
         .disabled(!controller.lightningAllowed)

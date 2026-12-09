@@ -72,7 +72,9 @@ RainView.swift         → Coordinates rain, window collisions, splashes and lig
 RainEmitter.swift      → Falling particles and live sprite updates
 WindowSurfaces.swift   → Onscreen window metadata
 WindowCollisions.swift → Exposed top/side surfaces and swept rain shadows
-SurfaceSplashes.swift  → Clustered beads and fine spray on window tops, sides and the desktop bottom
+SurfaceSplashes.swift  → Window-anchored beads and spray, retained by window ID
+SplashConfiguration.swift → Independent splash appearance, rate and surface selection
+RainVisualPreferences.swift → Persisted rain visibility and splash controls
 RainStyle.swift        → Drop styles, colours, blending, depth layers and the RainConfiguration snapshot
 RainGeometry.swift     → Wind drift, particle directions and lifetimes
 DropSprite.swift       → Procedural drop sprite rendering
@@ -97,10 +99,24 @@ You can tweak the rain in real time from the menu bar. Hit **Reset** at any time
 | Setting | What it does |
 | --- | --- |
 | **Depth Layers** | Adds smaller, slower, dimmer distant rain behind the main drops |
-| **Splashes** | Surface rain hits exposed window tops and windward sides; foreground rain stays visible over maximized apps. Uncovered rain splashes at the desktop bottom |
 | **Wind Gusts** | The wind angle sways gently over time |
 | **Lightning** | Occasional dim double-flicker. Off by default and always disabled while Reduce Motion is on |
 | **Blending** | Glow (best on dark backgrounds), Outlined (visible on light ones), or Auto (follows Light/Dark Mode) |
+
+**Splashes**
+
+Falling Rain can be switched off while splashes continue. Splash settings are independent of rain intensity, speed and opacity. Existing droplets follow their window when it moves; display borders don't emit spray, and the overlay fades softly at the screen edge.
+
+| Setting | What it does |
+| --- | --- |
+| **Splashes** | Enables or hides all impact spray |
+| **Splash Density** | 0–1800 impacts/s per 1000 points of rain-fed edge |
+| **Droplet Size** | 0.25–2.5 times the normal bead and mist size |
+| **Splash Opacity** | 0–100%, independent of falling rain |
+| **Bounce** | 20–220 pt/s launch speed for splash droplets |
+| **Window Tops** | Enables spray on exposed upper edges |
+| **Vertical Sides** | Enables wind-driven spray on exposed window sides |
+| **Desktop Bottom** | Optional bottom-edge impacts, off by default |
 
 **Sound**
 

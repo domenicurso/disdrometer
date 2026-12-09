@@ -2,8 +2,10 @@ import SwiftUI
 
 struct MenuRainControls: View {
   @ObservedObject var controller: RainController
+  @ObservedObject private var preferences = RainVisualPreferences.shared
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
+      ToggleRow("Falling Rain", isOn: $preferences.rainEnabled)
       motion
       appearance
     }

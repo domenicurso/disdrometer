@@ -29,10 +29,19 @@ struct MenuBarIcon: View {
 struct MenuBarView: View {
   @ObservedObject var controller: RainController
   @AppStorage("menu.effectsExpanded") private var effectsExpanded = false
+  @AppStorage("menu.splashesExpanded") private var splashesExpanded = false
   @AppStorage("menu.soundExpanded") private var soundExpanded = false
   @AppStorage("menu.optionsExpanded") private var optionsExpanded = false
 
   var body: some View {
+    ViewThatFits(in: .vertical) {
+      controls
+      ScrollView { controls }
+    }
+    .frame(maxHeight: min(780, max(300, (NSScreen.main?.visibleFrame.height ?? 800) - 80)))
+  }
+
+  private var controls: some View {
     VStack(alignment: .leading, spacing: 12) {
       header
 
@@ -45,6 +54,9 @@ struct MenuBarView: View {
       VStack(alignment: .leading, spacing: 8) {
         MenuSection(title: "Effects", isExpanded: $effectsExpanded) {
           MenuEffectsSection(controller: controller)
+        }
+        MenuSection(title: "Splashes", isExpanded: $splashesExpanded) {
+          MenuSplashSection(controller: controller)
         }
         MenuSection(title: "Sound", isExpanded: $soundExpanded) {
           MenuSoundSection(controller: controller)
